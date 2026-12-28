@@ -70,11 +70,10 @@ Node.js is a runtime, not a programming language or framework.
 
 Node.js runs JavaScript outside the browser. V8 executes JavaScript; Node provides server APIs and libuv coordinates asynchronous work.
 
-```mermaid
-graph LR
- A["JavaScript"] --> B["V8"]
- A --> C["Node APIs"]
- C --> D["libuv and OS"]
+```text
+JavaScript → V8
+JavaScript → Node APIs
+Node APIs → libuv and OS
 ```
 
 
@@ -137,12 +136,11 @@ Concurrency does not necessarily mean parallel JavaScript execution.
 
 Imagine two HTTP requests arriving while a database query is pending. The event loop can start the second request without waiting for the first query.
 
-```mermaid
-graph LR
- A["Requests"] --> B["Main JS thread"]
- B --> C["Async I/O"]
- C --> D["Ready callbacks"]
- D --> B
+```text
+Requests → Main JS thread
+Main JS thread → Async I/O
+Async I/O → Ready callbacks
+Ready callbacks → Main JS thread
 ```
 
 
@@ -206,11 +204,10 @@ Output: Start, End, Promise, Timer.
 
 First execute synchronous code, then process queued microtasks at checkpoints, then eligible event loop callbacks.
 
-```mermaid
-graph TD
- A["Call stack"] --> B["nextTick and microtasks"]
- B --> C["Event loop callbacks"]
- C --> B
+```text
+Call stack → nextTick and microtasks
+nextTick and microtasks → Event loop callbacks
+Event loop callbacks → nextTick and microtasks
 ```
 
 **Output:**
@@ -256,14 +253,13 @@ Top-level timer versus immediate ordering is not guaranteed. Microtasks are not 
 | Check | setImmediate callbacks |
 | Close callbacks | Selected close events |
 
-```mermaid
-graph TD
- A["Timers"] --> B["Pending callbacks"]
- B --> C["Idle / prepare"]
- C --> D["Poll"]
- D --> E["Check"]
- E --> F["Close callbacks"]
- F --> A
+```text
+Timers → Pending callbacks
+Pending callbacks → Idle / prepare
+Idle / prepare → Poll
+Poll → Check
+Check → Close callbacks
+Close callbacks → Timers
 ```
 
 This is a conceptual cycle; modern libuv timer scheduling changed in Node 20. nextTick and Promise queues are not phases.
@@ -878,10 +874,9 @@ const add = require('./math.cjs');
 console.log(add(10, 20)); // 30
 ```
 
-```mermaid
-graph TD
- A["module.exports"] --> C["Same object"]
- B["exports"] --> C
+```text
+module.exports → Same object
+exports → Same object
 ```
 | Feature | module.exports | exports |
 | --- | --- | --- |
@@ -997,10 +992,9 @@ Run node a.cjs. Output: Module A, Module B. Move shared functionality into a sep
 
 When module A depends on module B, and module B also depends on module A:
 
-```mermaid
-graph LR
- A["Module A"] --> B["Module B"]
- B --> A
+```text
+Module A → Module B
+Module B → Module A
 ```
 
 Node starts loading A, exports its name, loads B, and returns partially initialized A when B requests it. Both modules finish execution.
@@ -1012,10 +1006,9 @@ Module B
 
 Problems include undefined values, runtime errors and difficult debugging. Move common functionality into a shared module:
 
-```mermaid
-graph TD
- A["Module A"] --> C["Shared module C"]
- B["Module B"] --> C
+```text
+Module A → Shared module C
+Module B → Shared module C
 ```
 
 Prefer dependency injection, shared utilities and separation of responsibilities.
@@ -1125,11 +1118,10 @@ const config = require('/app/config.js');
 
 For a file in /project/src/controllers, package lookup can proceed as follows:
 
-```mermaid
-graph TD
- A["/project/src/controllers/node_modules"] --> B["/project/src/node_modules"]
- B --> C["/project/node_modules"]
- C --> D["/node_modules"]
+```text
+/project/src/controllers/node_modules → /project/src/node_modules
+/project/src/node_modules → /project/node_modules
+/project/node_modules → /node_modules
 ```
 | CommonJS | ES Modules |
 | --- | --- |
@@ -1243,12 +1235,11 @@ Module loaded prints once. ESM also caches modules, but has no equivalent public
 
 Node loads and executes a module on the first require, then returns cached exports on subsequent calls.
 
-```mermaid
-graph TD
- A["require module"] --> B{"Cached?"}
- B -->|Yes| C["Return cached exports"]
- B -->|No| D["Load and execute"]
- D --> E["Cache and return exports"]
+```text
+require module → Cached?
+Cached? -- Yes --> Return cached exports
+Cached? -- No --> Load and execute
+Load and execute → Cache and return exports
 ```
 
 ```text
@@ -1311,11 +1302,10 @@ Module loaded
 Module loaded
 ```
 
-```mermaid
-graph TD
- A["First require: execute"] --> B["Second require: cached"]
- B --> C["Delete cache entry"]
- C --> D["Third require: execute again"]
+```text
+First require: execute → Second require: cached
+Second require: cached → Delete cache entry
+Delete cache entry → Third require: execute again
 ```
 
 **Can we clear the entire CommonJS cache?**
@@ -1430,12 +1420,11 @@ console.log(__filename);
 
 ### 3. Visual explanation
 
-```mermaid
-graph TD
- A["project"] --> B["src"]
- B --> C["index.cjs"]
- B --> D["__dirname: /project/src"]
- C --> E["__filename: /project/src/index.cjs"]
+```text
+project → src
+src → index.cjs
+src → __dirname: /project/src
+index.cjs → __filename: /project/src/index.cjs
 ```
 
 ### 4. Difference between `__dirname` and `__filename`
@@ -1592,16 +1581,13 @@ This is why `require`, `module`, `exports`, `__dirname`, and `__filename` are av
 
 ### 3. Visual explanation
 
-```mermaid
-graph LR
- subgraph A["user.cjs"]
-  P["Private username"] --> F["Exported getUser"]
- end
- subgraph B["app.cjs"]
-  G["getUser()"]
- end
- F --> G
+```text
+user.cjs
+  Private username → Exported getUser
+                           ↓
+app.cjs              getUser()
 ```
+
 
 Only explicitly exported values are shared through the module interface. The private variable cannot be accessed directly.
 
@@ -1825,13 +1811,12 @@ npm publish
 
 ### 8. Package creation lifecycle
 
-```mermaid
-graph TD
- A["Create project directory"] --> B["Initialize package (npm init)"]
- B --> C["Implement and export functions"]
- C --> D["Test the package"]
- D --> E["Publish to npm (optional)"]
- E --> F["Install and reuse package"]
+```text
+Create project directory → Initialize package (npm init)
+Initialize package (npm init) → Implement and export functions
+Implement and export functions → Test the package
+Test the package → Publish to npm (optional)
+Publish to npm (optional) → Install and reuse package
 ```
 
 ### 9. How do you update a published package?
@@ -1996,15 +1981,14 @@ This assumes you have successfully published the example package under that name
 
 ### 8. npm publishing lifecycle
 
-```mermaid
-graph TD
-    A["Create Node.js package"] --> B["Configure package.json"]
-    B --> C["Write and test code"]
-    C --> D["Preview package contents"]
-    D --> E["Authenticate with npm"]
-    E --> F["Publish package"]
-    F --> G["npm registry"]
-    G --> H["Other developers install package"]
+```text
+Create Node.js package → Configure package.json
+Configure package.json → Write and test code
+Write and test code → Preview package contents
+Preview package contents → Authenticate with npm
+Authenticate with npm → Publish package
+Publish package → npm registry
+npm registry → Other developers install package
 ```
 
 ### 9. How do you publish an updated version?
@@ -2109,14 +2093,13 @@ The `package-lock.json` solves this problem by recording the exact resolved vers
 
 ### 2. How does it work?
 
-```mermaid
-graph TD
- A["package.json: ^4.18.2"] --> B["Without lockfile"]
- A --> C["With lockfile"]
- B --> D["Developer A: 4.18.2"]
- B --> E["Developer B: 4.21.2"]
- C --> F["Developer A: 4.18.2"]
- C --> G["Developer B: 4.18.2"]
+```text
+package.json: ^4.18.2 → Without lockfile
+package.json: ^4.18.2 → With lockfile
+Without lockfile → Developer A: 4.18.2
+Without lockfile → Developer B: 4.21.2
+With lockfile → Developer A: 4.18.2
+With lockfile → Developer B: 4.18.2
 ```
 
 Without a lockfile, different versions are possible. With the same unchanged lockfile, versions are consistent. These versions are illustrative.
@@ -2159,13 +2142,12 @@ Transitive dependencies are dependencies required by your direct dependencies.
 
 For example, your application depends on Express, and Express depends on other packages.
 
-```mermaid
-graph TD
-    A["Your Node.js application"] --> B["Express"]
-    B --> C["body-parser"]
-    B --> D["cookie"]
-    B --> E["debug"]
-    C --> F["raw-body"]
+```text
+Your Node.js application → Express
+Express → body-parser
+Express → cookie
+Express → debug
+body-parser → raw-body
 ```
 
 You only installed Express directly, but npm also installs its required dependencies.
@@ -2336,14 +2318,13 @@ Hello Node.js
 
 ### 3. How does an asynchronous callback work internally?
 
-```mermaid
-graph TD
-    A["Execute synchronous code"] --> B["Call asynchronous readFile"]
-    B --> C["Delegate filesystem operation"]
-    B --> D["Continue executing JavaScript"]
-    C --> E["File operation completes"]
-    E --> F["Callback becomes ready"]
-    F --> G["Event loop executes callback"]
+```text
+Execute synchronous code → Call asynchronous readFile
+Call asynchronous readFile → Delegate filesystem operation
+Call asynchronous readFile → Continue executing JavaScript
+Delegate filesystem operation → File operation completes
+File operation completes → Callback becomes ready
+Callback becomes ready → Event loop executes callback
 ```
 
 **Step-by-step explanation:**
