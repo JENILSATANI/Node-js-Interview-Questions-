@@ -42,6 +42,8 @@ Interview preparation for backend developers with approximately four years of ex
 
 33. [How do you create a Node.js package?](#question-33)
 
+34. [How do you publish a Node.js package to npm?](#question-34)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -1857,5 +1859,214 @@ If the interviewer asks, **"Is publishing to npm mandatory when creating a Node.
 The answer is **No.** You can create, test and reuse packages locally, through Git repositories, workspaces or private package registries without publishing them publicly.
 
 In real-world microservice architectures, reusable packages are commonly created for shared utilities, authentication middleware, logging, validation and database configuration.
+
+---
+
+<a id="question-34"></a>
+
+## 34. How do you publish a Node.js package to npm?
+
+### Interview answer (exactly 50 words)
+
+To publish a Node.js package to npm, developers configure the `package.json` file, ensure the package name is available, and test the package locally. After authenticating with an npm account using `npm login`, they execute `npm publish`. Subsequent releases require updating the package version according to semantic versioning before publishing again.
+
+### 1. Create an npm account
+
+Create an account at [npmjs.com](https://www.npmjs.com/) if you don't already have one.
+
+### 2. Configure `package.json`
+
+Make sure your package contains the required metadata and entry point.
+
+```json
+{
+    "name": "@jpempire/math-utils",
+    "version": "1.0.0",
+    "description": "Reusable mathematical functions",
+    "main": "index.js",
+    "type": "commonjs",
+    "license": "MIT",
+    "files": ["index.js"],
+    "scripts": {
+        "test": "node --test"
+    }
+}
+```
+
+| Property | Purpose |
+|---|---|
+| `name` | Unique package name within its scope |
+| `version` | Current package version |
+| `main` | Package entry point |
+| `description` | Package information |
+| `files` | Files to include when publishing |
+| `license` | Package license |
+
+The `@jpempire` scope is an illustrative example. You must own or have permission to publish under the actual scope.
+
+### 3. Implement the package
+
+**index.js**
+
+```javascript
+function add(a, b) {
+    return a + b;
+}
+
+function subtract(a, b) {
+    return a - b;
+}
+
+module.exports = { add, subtract };
+```
+
+### 4. Test the package before publishing
+
+```bash
+npm test
+```
+
+Make sure you have created the relevant unit tests.
+
+Preview which files will be published:
+
+```bash
+npm pack --dry-run
+```
+
+This helps prevent accidentally publishing sensitive or unnecessary files.
+
+### 5. Authenticate with npm
+
+```bash
+npm login
+```
+
+Verify your authenticated account:
+
+```bash
+npm whoami
+```
+
+Complete any required authentication or two-factor authentication steps.
+
+### 6. Publish the package
+
+For an unscoped public package:
+
+```bash
+npm publish
+```
+
+For a scoped public package, like our example:
+
+```bash
+npm publish --access public
+```
+
+Once successfully published, other developers can install your package.
+
+### 7. Install and use the published package
+
+```bash
+npm install @jpempire/math-utils
+```
+
+**app.cjs**
+
+```javascript
+const { add, subtract } = require('@jpempire/math-utils');
+
+console.log(add(10, 20));
+console.log(subtract(20, 10));
+```
+
+**Output:**
+
+```text
+30
+10
+```
+
+This assumes you have successfully published the example package under that name.
+
+### 8. npm publishing lifecycle
+
+```mermaid
+flowchart TD
+    A["Create Node.js package"] --> B["Configure package.json"]
+    B --> C["Write and test code"]
+    C --> D["Preview package contents"]
+    D --> E["Authenticate with npm"]
+    E --> F["Publish package"]
+    F --> G["npm registry"]
+    G --> H["Other developers install package"]
+```
+
+### 9. How do you publish an updated version?
+
+You cannot publish the same package name and version combination again.
+
+You must increase the version using **Semantic Versioning (SemVer)**.
+
+Example version: **1.2.3**
+
+| Component | Example | Meaning |
+|---|---|---|
+| MAJOR | 1 | Breaking changes |
+| MINOR | 2 | New compatible features |
+| PATCH | 3 | Compatible bug fixes |
+
+Starting from version `1.0.0`:
+
+| Command | New version | Purpose |
+|---|---|---|
+| `npm version patch` | `1.0.1` | Bug fixes |
+| `npm version minor` | `1.1.0` | New compatible features |
+| `npm version major` | `2.0.0` | Breaking changes |
+
+For example, to publish a bug fix:
+
+```bash
+npm version patch
+npm publish --access public
+```
+
+### 10. Important npm commands
+
+| Command | Purpose |
+|---|---|
+| `npm login` | Authenticate account |
+| `npm whoami` | Verify authenticated user |
+| `npm pack --dry-run` | Preview package contents |
+| `npm publish` | Publish package |
+| `npm version` | Manage package versions |
+| `npm view package-name` | View package information |
+| `npm deprecate` | Mark a package version as deprecated |
+| `npm logout` | Log out of npm |
+
+### 11. How do you prevent accidental publishing?
+
+Add the following property to `package.json`:
+
+```json
+{
+    "private": true
+}
+```
+
+This prevents npm from publishing the package.
+
+You can also use the `files` property or `.npmignore` to control which files are included in a published package.
+
+Never publish `.env` files, database credentials, API keys or authentication secrets.
+
+### Important interview tip
+
+If the interviewer asks, **"Can we publish the same package version twice?"**
+
+The answer is **No.** Once a package name and version combination has been published, it cannot be reused, even if that version is subsequently unpublished.
+
+**Real-world use case:** In microservice architectures, teams commonly publish reusable packages for JWT authentication, Redis configuration, logging, error handling and common utility functions.
 
 ---
