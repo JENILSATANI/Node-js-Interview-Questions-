@@ -54,6 +54,12 @@ Interview preparation for backend developers with approximately four years of ex
 39. [How does async/await work in Node.js?](#question-39)
 40. [What is the output of the following code?](#question-40)
 
+41. [Difference between microtasks and macrotasks in Node.js.](#question-41)
+42. [How do you handle errors in async functions?](#question-42)
+43. [How do you perform multiple async operations in parallel?](#question-43)
+44. [How do you perform sequential async operations?](#question-44)
+45. [Difference between process.nextTick() and setImmediate()](#question-45)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -2968,5 +2974,300 @@ Timer Callback
 `setTimeout(fn, 0)` does not mean immediate execution. The callback must wait until it becomes eligible and the event loop can execute it.
 
 Synchronous code → Promise microtasks → Timer callbacks.
+
+---
+
+<a id="question-41"></a>
+
+## 41. Difference between microtasks and macrotasks in Node.js.
+
+### Interview answer (exactly 50 words)
+
+Microtasks are high priority asynchronous callbacks processed after the current JavaScript operation completes and before the event loop proceeds to other callbacks. Macrotasks are callbacks scheduled through event loop phases, such as timers and I/O. Promise handlers and queueMicrotask schedule microtasks, while setTimeout and setImmediate schedule callbacks in different phases.
+
+| Feature | Microtasks | Macrotasks |
+|---|---|---|
+| Priority | Higher | Lower |
+| Execution | Before the next event loop callback | During event loop phases |
+| Examples | .then(), queueMicrotask() | setTimeout(), setImmediate() |
+| Queue | Microtask queue | Phase-specific queues |
+
+### Practical example
+
+```javascript
+console.log('Start');
+setTimeout(() => console.log('Timer'), 0);
+Promise.resolve().then(() => console.log('Promise'));
+queueMicrotask(() => console.log('Microtask'));
+console.log('End');
+```
+
+**Output:**
+
+```text
+Start
+End
+Promise
+Microtask
+Timer
+```
+
+### Execution priority (ordinary top-level CommonJS)
+
+```text
+Synchronous code
+    ↓
+process.nextTick()
+    ↓
+Promise / queueMicrotask()
+    ↓
+Event loop phases (timers / I/O / check)
+```
+
+**Interview tip:** nextTick uses a separate queue. Ordering can differ in ES modules. Excessive microtasks or nextTick callbacks can starve timers and I/O.
+
+---
+
+<a id="question-42"></a>
+
+## 42. How do you handle errors in async functions?
+
+### Interview answer (exactly 50 words)
+
+Errors in async functions can be handled using try/catch blocks or by attaching a catch handler to the returned Promise. When an awaited Promise rejects, JavaScript throws the rejection inside the async function. Centralized error handling middleware in Express helps manage asynchronous errors consistently, improving application reliability and simplifying debugging.
+
+### Using try/catch
+
+```javascript
+async function getData() {
+    try {
+        const result = await Promise.reject(
+            new Error('Database connection failed')
+        );
+        console.log(result);
+    } catch (error) {
+        console.error(error.message);
+    }
+}
+getData();
+```
+
+**Output:** Database connection failed
+
+### Using .catch()
+
+```javascript
+async function getData() {
+    throw new Error('Something went wrong');
+}
+getData().catch(error => console.error(error.message));
+```
+
+**Output:** Something went wrong
+
+### Centralized error handling in Express
+
+```javascript
+app.get('/users', async (req, res, next) => {
+    try {
+        const users = await User.find();
+        res.json(users);
+    } catch (error) {
+        next(error);
+    }
+});
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    console.error(err);
+    res.status(500).json({
+        success: false,
+        message: 'Internal server error'
+    });
+});
+```
+
+| Method | Use case |
+|---|---|
+| try/catch | Handle errors inside async functions |
+| .catch() | Handle returned Promise rejections |
+| next(error) | Forward errors to Express middleware |
+| finally | Cleanup regardless of success or failure |
+
+**Interview tip:** Express 4 requires explicit forwarding or a wrapper; Express 5 automatically forwards rejected route handler Promises.
+
+---
+
+<a id="question-43"></a>
+
+## 43. How do you perform multiple async operations in parallel?
+
+### Interview answer (exactly 50 words)
+
+Multiple asynchronous operations can be executed concurrently using Promise.all(), which waits for all operations to fulfill or rejects when any operation fails. Promise.allSettled() collects every operation's outcome regardless of success or failure. These methods improve performance by avoiding unnecessary sequential waiting when asynchronous operations are independent of each other's results.
+
+### Sequential vs concurrent execution
+
+```javascript
+const users = await getUsers();
+const orders = await getOrders();
+const products = await getProducts();
+```
+
+```javascript
+const [users, orders, products] = await Promise.all([
+    getUsers(),
+    getOrders(),
+    getProducts()
+]);
+```
+
+```text
+Sequential:
+Users     [2s]
+Orders        [2s]
+Products          [2s]
+Total: 6s
+
+Concurrent:
+Users     [2s]
+Orders    [2s]
+Products  [2s]
+Total: 2s
+```
+
+Illustrative timings assuming independent operations and sufficient resources.
+
+| Method | Behaviour |
+|---|---|
+| Promise.all() | All must fulfill; rejects on first rejection |
+| Promise.allSettled() | Waits for every outcome |
+| Promise.race() | First settled outcome |
+| Promise.any() | First fulfilled result |
+
+**Interview tip:** Promise.all() does not cancel remaining operations upon rejection. It provides concurrency, not necessarily CPU-level parallelism. Use worker_threads for CPU-intensive parallel execution.
+
+---
+
+<a id="question-44"></a>
+
+## 44. How do you perform sequential async operations?
+
+### Interview answer (exactly 50 words)
+
+Sequential asynchronous operations execute one after another, where each operation waits for the previous operation to complete. In Node.js, this can be achieved using async/await, Promise chaining, or a for...of loop with await. Sequential execution is useful when operations depend on previous results or require controlled ordering and resource usage.
+
+### Using async/await
+
+```javascript
+async function processOrder(userId) {
+    const user = await getUser(userId);
+    const order = await createOrder(user.id);
+    const payment = await processPayment(order.id);
+    return payment;
+}
+```
+
+```text
+getUser()
+    ↓ await
+createOrder()
+    ↓ await
+processPayment()
+```
+
+### Using for...of
+
+```javascript
+async function processUsers() {
+    const userIds = [1, 2, 3];
+    for (const id of userIds) {
+        await Promise.resolve();
+        console.log(`Processed user ${id}`);
+    }
+}
+processUsers().catch(console.error);
+```
+
+**Output:**
+
+```text
+Processed user 1
+Processed user 2
+Processed user 3
+```
+
+| Feature | Sequential | Concurrent |
+|---|---|---|
+| Execution | One after another | Overlapping operations |
+| Method | await, for...of | Promise.all() |
+| Time (three 2s tasks) | Approximately 6s | Approximately 2s |
+| Use case | Dependent operations | Independent operations |
+
+**Interview tip:** forEach() does not wait for async callbacks. Use for...of with await for sequential execution.
+
+---
+
+<a id="question-45"></a>
+
+## 45. Difference between process.nextTick() and setImmediate()
+
+### Interview answer (exactly 50 words)
+
+The process.nextTick() method schedules callbacks in a separate queue that runs before the event loop continues to its next phase. The setImmediate() method schedules callbacks during the check phase. Excessive recursive nextTick callbacks can starve the event loop, while setImmediate allows other event loop operations to progress between callback executions.
+
+| Feature | process.nextTick() | setImmediate() |
+|---|---|---|
+| Queue | Next tick queue | Check phase queue |
+| Priority | Higher | Lower |
+| Execution | Before the event loop continues | During check phase |
+| I/O starvation | Possible with recursive calls | Generally avoids this issue |
+| Use case | Immediate deferred callbacks | Yielding to event loop |
+
+### Practical example
+
+```javascript
+console.log('Start');
+setImmediate(() => {
+    console.log('setImmediate');
+});
+process.nextTick(() => {
+    console.log('nextTick');
+});
+console.log('End');
+```
+
+**Output:**
+
+```text
+Start
+End
+nextTick
+setImmediate
+```
+
+### Execution flow
+
+```text
+Synchronous code
+    ├── Start
+    └── End
+         ↓
+Next Tick Queue
+    └── nextTick
+         ↓
+Event Loop (Check Phase)
+    └── setImmediate
+```
+
+**Interview tip:** Recursive nextTick callbacks can cause event loop starvation.
+
+```javascript
+function repeat() {
+    process.nextTick(repeat);
+}
+repeat();
+```
+
+Do not run this example in a production process. Prefer setImmediate() to yield control back to the event loop.
 
 ---
