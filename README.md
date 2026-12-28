@@ -40,6 +40,8 @@ Interview preparation for backend developers with approximately four years of ex
 31. [Explain __dirname and __filename in Node.js.](#question-31)
 32. [How does Node.js handle module scope?](#question-32)
 
+33. [How do you create a Node.js package?](#question-33)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -1666,5 +1668,194 @@ If the interviewer asks, **"Are top-level variables declared using `var` global 
 The answer is **No.** Inside a normal CommonJS or ES Module file, top-level variables are module-scoped, even when declared using `var`.
 
 **Remember:** Module scope provides privacy, prevents naming conflicts, promotes code reusability and improves maintainability.
+
+---
+
+<a id="question-33"></a>
+
+## 33. How do you create a Node.js package?
+
+### Interview answer (exactly 50 words)
+
+A Node.js package is created by initializing a project using `npm init`, which generates a `package.json` file containing package metadata, dependencies, and configuration. Developers implement reusable functionality, export required modules, and define an entry point. The package can be tested locally and optionally published to the npm registry for distribution.
+
+### 1. Create a project directory
+
+```bash
+mkdir my-math-package
+cd my-math-package
+```
+
+### 2. Initialize the package
+
+```bash
+npm init -y
+```
+
+This generates a `package.json` file with default configuration.
+
+```json
+{
+    "name": "my-math-package",
+    "version": "1.0.0",
+    "description": "",
+    "main": "index.js",
+    "scripts": {
+        "test": "node --test"
+    },
+    "license": "MIT",
+    "type": "commonjs"
+}
+```
+
+This is an example of the configuration after customization.
+
+| Property | Purpose |
+|---|---|
+| `name` | Package name |
+| `version` | Current package version |
+| `description` | Package description |
+| `main` | Package entry point |
+| `scripts` | Executable commands |
+| `license` | Package license |
+| `type` | Module system |
+
+### 3. Implement reusable functionality
+
+**index.js**
+
+```javascript
+function add(a, b) {
+    return a + b;
+}
+
+function subtract(a, b) {
+    return a - b;
+}
+
+module.exports = { add, subtract };
+```
+
+Now your package exposes two reusable functions.
+
+### 4. Package structure
+
+```text
+my-math-package/
+├── index.js       # Package logic
+├── package.json   # Configuration
+├── index.test.js  # Unit tests
+└── README.md      # Documentation
+```
+
+### 5. Test the package
+
+**index.test.js**
+
+```javascript
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { add, subtract } = require('./index');
+
+test('add two numbers', () => {
+    assert.equal(add(10, 20), 30);
+});
+
+test('subtract two numbers', () => {
+    assert.equal(subtract(20, 10), 10);
+});
+```
+
+Run:
+
+```bash
+npm test
+```
+
+**Expected result:** Both tests pass.
+
+### 6. Use the package locally
+
+You can install your package into another Node.js project without publishing it to npm.
+
+From another project directory:
+
+```bash
+npm install ../my-math-package
+```
+
+**app.cjs**
+
+```javascript
+const { add, subtract } = require('my-math-package');
+
+console.log(add(10, 20));
+console.log(subtract(20, 10));
+```
+
+**Output:**
+
+```text
+30
+10
+```
+
+### 7. Publish the package to npm
+
+First, ensure that your package name is available and your npm account meets publishing authentication requirements.
+
+```bash
+npm login
+npm pack --dry-run
+npm publish
+```
+
+| Command | Purpose |
+|---|---|
+| `npm login` | Authenticate your npm account |
+| `npm pack --dry-run` | Preview package contents |
+| `npm publish` | Publish the package |
+| `npm install package-name` | Install a published package |
+
+### 8. Package creation lifecycle
+
+```mermaid
+flowchart TD
+ A["Create project directory"] --> B["Initialize package (npm init)"]
+ B --> C["Implement and export functions"]
+ C --> D["Test the package"]
+ D --> E["Publish to npm (optional)"]
+ E --> F["Install and reuse package"]
+```
+
+### 9. How do you update a published package?
+
+Node.js packages commonly follow **Semantic Versioning (SemVer)**.
+
+| Version component | Example | Meaning |
+|---|---|---|
+| MAJOR | 1 | Breaking changes |
+| MINOR | 2 | Backward-compatible features |
+| PATCH | 3 | Backward-compatible bug fixes |
+
+For example, starting from version `1.0.0`:
+
+| Command | New version |
+|---|---|
+| `npm version patch` | `1.0.1` |
+| `npm version minor` | `1.1.0` |
+| `npm version major` | `2.0.0` |
+
+Each row assumes the same starting version.
+
+After updating the version, run `npm publish` to publish the new release.
+
+### Important interview tip
+
+If the interviewer asks, **"Is publishing to npm mandatory when creating a Node.js package?"**
+
+The answer is **No.** You can create, test and reuse packages locally, through Git repositories, workspaces or private package registries without publishing them publicly.
+
+In real-world microservice architectures, reusable packages are commonly created for shared utilities, authentication middleware, logging, validation and database configuration.
 
 ---
