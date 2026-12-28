@@ -50,6 +50,10 @@ Interview preparation for backend developers with approximately four years of ex
 
 37. [Explain callback hell and how to avoid it.](#question-37)
 
+38. [What is a Promise in Node.js?](#question-38)
+39. [How does async/await work in Node.js?](#question-39)
+40. [What is the output of the following code?](#question-40)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -2757,5 +2761,212 @@ The answer is **No.** Async/await simplifies Promise-based asynchronous programm
 - Promises → Cleaner asynchronous chaining.
 - Async/await → Readable asynchronous business logic.
 - `Promise.all()` → Concurrent execution of independent asynchronous operations.
+
+---
+
+<a id="question-38"></a>
+
+## 38. What is a Promise in Node.js?
+
+### Interview answer (exactly 50 words)
+
+A Promise is a JavaScript object representing the eventual completion or failure of an asynchronous operation. It has three states: pending, fulfilled, and rejected. Promises provide cleaner asynchronous code through chaining, centralized error handling, and integration with async/await, helping developers avoid deeply nested callbacks and improve readability in Node.js applications.
+
+### 1. Promise states
+
+```text
+Pending
+  ├── Success → Fulfilled
+  └── Failure → Rejected
+```
+
+### 2. Practical example
+
+```javascript
+const promise = new Promise((resolve, reject) => {
+    const success = true;
+
+    if (success) {
+        resolve('Task completed');
+    } else {
+        reject(new Error('Task failed'));
+    }
+});
+
+promise
+    .then(result => console.log(result))
+    .catch(error => console.error(error.message))
+    .finally(() => console.log('Finished'));
+```
+
+**Output:**
+
+```text
+Task completed
+Finished
+```
+
+### 3. Promise methods
+
+| Method | Purpose |
+|---|---|
+| `.then()` | Handles successful results |
+| `.catch()` | Handles rejected Promises |
+| `.finally()` | Executes after fulfillment or rejection |
+
+### 4. Real-world example
+
+```javascript
+User.findById(userId)
+    .then(user => console.log(user))
+    .catch(error => console.error(error));
+```
+
+Mongoose queries support Promise-style chaining.
+
+### Important interview tip
+
+Can a Promise change its state after being fulfilled or rejected? No. Once settled, its state cannot change.
+
+---
+
+<a id="question-39"></a>
+
+## 39. How does async/await work in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Async/await is a JavaScript feature built on top of Promises that simplifies asynchronous programming. The async keyword makes a function return a Promise, while await pauses the function's execution until a Promise settles without blocking the main thread. Errors can be handled using try/catch, making asynchronous code readable and maintainable.
+
+### 1. How does it work?
+
+- **async:** Always returns a Promise.
+- **await:** Suspends execution of the surrounding async function until the awaited value settles.
+- **try/catch:** Handles rejected Promises and synchronous errors within the block.
+
+### 2. Practical example
+
+```javascript
+async function getData() {
+    console.log('Fetching data');
+
+    const result = await Promise.resolve('Data received');
+
+    console.log(result);
+}
+
+console.log('Start');
+getData();
+console.log('End');
+```
+
+**Output:**
+
+```text
+Start
+Fetching data
+End
+Data received
+```
+
+### 3. Execution flow
+
+```text
+Start
+  ↓
+getData() → Fetching data
+  ↓
+await → Suspend getData()
+  ↓
+End
+  ↓
+Resume → Data received
+```
+
+When the Promise settles, the continuation of the async function is scheduled through the microtask queue.
+
+### 4. Real-world example with error handling
+
+```javascript
+async function getUser(userId) {
+    try {
+        const user = await User.findById(userId);
+        return user;
+    } catch (error) {
+        console.error(error.message);
+        throw error;
+    }
+}
+```
+
+### 5. Promises vs async/await
+
+| Feature | Promises | Async/await |
+|---|---|---|
+| Syntax | `.then()` | `await` |
+| Error handling | `.catch()` | `try/catch` |
+| Readability | Good | Generally better |
+| Return type | Promise (when chaining) | Promise (async function) |
+
+### Important interview tip
+
+Does await block the event loop? No. It suspends the surrounding async function, not the entire JavaScript thread. CPU-intensive synchronous code inside an async function can still block the event loop.
+
+---
+
+<a id="question-40"></a>
+
+## 40. What is the output of the following code?
+
+```javascript
+console.log(1);
+setTimeout(() => console.log(2), 0);
+Promise.resolve().then(() => console.log(3));
+console.log(4);
+```
+
+**Output:**
+
+```text
+1
+4
+3
+2
+```
+
+### Interview answer (exactly 50 words)
+
+JavaScript executes synchronous code first, printing 1 and 4. The Promise callback enters the microtask queue, while setTimeout schedules a callback for the timers phase. Once synchronous execution completes, microtasks execute before timer callbacks. Therefore, 3 prints before 2, even though the timer delay is explicitly set to zero milliseconds.
+
+### 1. Step-by-step execution
+
+| Code | Action | Output |
+|---|---|---|
+| `console.log(1)` | Executes immediately | 1 |
+| `setTimeout()` | Schedules timer callback | — |
+| `Promise.resolve().then()` | Queues microtask | — |
+| `console.log(4)` | Executes immediately | 4 |
+| Promise callback | Executes microtask | 3 |
+| Timer callback | Executes when eligible | 2 |
+
+### 2. Execution flow
+
+```text
+Synchronous code
+    ├── console.log(1)
+    └── console.log(4)
+            ↓
+Microtask Queue
+    └── console.log(3)
+            ↓
+Timer Callback
+    └── console.log(2)
+```
+
+### Important interview tip
+
+`setTimeout(fn, 0)` does not mean immediate execution. The callback must wait until it becomes eligible and the event loop can execute it.
+
+Synchronous code → Promise microtasks → Timer callbacks.
 
 ---
