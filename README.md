@@ -69,10 +69,10 @@ Node.js is a runtime, not a programming language or framework.
 Node.js runs JavaScript outside the browser. V8 executes JavaScript; Node provides server APIs and libuv coordinates asynchronous work.
 
 ```mermaid
-flowchart LR
- A[JavaScript] --> B[V8]
- A --> C[Node APIs]
- C --> D[libuv and OS]
+graph LR
+ A["JavaScript"] --> B["V8"]
+ A --> C["Node APIs"]
+ C --> D["libuv and OS"]
 ```
 
 
@@ -136,10 +136,10 @@ Concurrency does not necessarily mean parallel JavaScript execution.
 Imagine two HTTP requests arriving while a database query is pending. The event loop can start the second request without waiting for the first query.
 
 ```mermaid
-flowchart LR
- A[Requests] --> B[Main JS thread]
- B --> C[Async I/O]
- C --> D[Ready callbacks]
+graph LR
+ A["Requests"] --> B["Main JS thread"]
+ B --> C["Async I/O"]
+ C --> D["Ready callbacks"]
  D --> B
 ```
 
@@ -205,9 +205,9 @@ Output: Start, End, Promise, Timer.
 First execute synchronous code, then process queued microtasks at checkpoints, then eligible event loop callbacks.
 
 ```mermaid
-flowchart TD
- A[Call stack] --> B[nextTick and microtasks]
- B --> C[Event loop callbacks]
+graph TD
+ A["Call stack"] --> B["nextTick and microtasks"]
+ B --> C["Event loop callbacks"]
  C --> B
 ```
 
@@ -255,12 +255,12 @@ Top-level timer versus immediate ordering is not guaranteed. Microtasks are not 
 | Close callbacks | Selected close events |
 
 ```mermaid
-flowchart TD
- A[Timers] --> B[Pending callbacks]
- B --> C[Idle / prepare]
- C --> D[Poll]
- D --> E[Check]
- E --> F[Close callbacks]
+graph TD
+ A["Timers"] --> B["Pending callbacks"]
+ B --> C["Idle / prepare"]
+ C --> D["Poll"]
+ D --> E["Check"]
+ E --> F["Close callbacks"]
  F --> A
 ```
 
@@ -877,9 +877,9 @@ console.log(add(10, 20)); // 30
 ```
 
 ```mermaid
-flowchart TD
- A[module.exports] --> C[Same object]
- B[exports] --> C
+graph TD
+ A["module.exports"] --> C["Same object"]
+ B["exports"] --> C
 ```
 | Feature | module.exports | exports |
 | --- | --- | --- |
@@ -996,8 +996,8 @@ Run node a.cjs. Output: Module A, Module B. Move shared functionality into a sep
 When module A depends on module B, and module B also depends on module A:
 
 ```mermaid
-flowchart LR
- A[Module A] --> B[Module B]
+graph LR
+ A["Module A"] --> B["Module B"]
  B --> A
 ```
 
@@ -1011,9 +1011,9 @@ Module B
 Problems include undefined values, runtime errors and difficult debugging. Move common functionality into a shared module:
 
 ```mermaid
-flowchart TD
- A[Module A] --> C[Shared module C]
- B[Module B] --> C
+graph TD
+ A["Module A"] --> C["Shared module C"]
+ B["Module B"] --> C
 ```
 
 Prefer dependency injection, shared utilities and separation of responsibilities.
@@ -1124,7 +1124,7 @@ const config = require('/app/config.js');
 For a file in /project/src/controllers, package lookup can proceed as follows:
 
 ```mermaid
-flowchart TD
+graph TD
  A["/project/src/controllers/node_modules"] --> B["/project/src/node_modules"]
  B --> C["/project/node_modules"]
  C --> D["/node_modules"]
@@ -1242,11 +1242,11 @@ Module loaded prints once. ESM also caches modules, but has no equivalent public
 Node loads and executes a module on the first require, then returns cached exports on subsequent calls.
 
 ```mermaid
-flowchart TD
- A[require module] --> B{Cached?}
- B -->|Yes| C[Return cached exports]
- B -->|No| D[Load and execute]
- D --> E[Cache and return exports]
+graph TD
+ A["require module"] --> B{"Cached?"}
+ B -->|Yes| C["Return cached exports"]
+ B -->|No| D["Load and execute"]
+ D --> E["Cache and return exports"]
 ```
 
 ```text
@@ -1310,10 +1310,10 @@ Module loaded
 ```
 
 ```mermaid
-flowchart TD
- A[First require: execute] --> B[Second require: cached]
- B --> C[Delete cache entry]
- C --> D[Third require: execute again]
+graph TD
+ A["First require: execute"] --> B["Second require: cached"]
+ B --> C["Delete cache entry"]
+ C --> D["Third require: execute again"]
 ```
 
 **Can we clear the entire CommonJS cache?**
@@ -1429,7 +1429,7 @@ console.log(__filename);
 ### 3. Visual explanation
 
 ```mermaid
-flowchart TD
+graph TD
  A["project"] --> B["src"]
  B --> C["index.cjs"]
  B --> D["__dirname: /project/src"]
@@ -1591,7 +1591,7 @@ This is why `require`, `module`, `exports`, `__dirname`, and `__filename` are av
 ### 3. Visual explanation
 
 ```mermaid
-flowchart LR
+graph LR
  subgraph A["user.cjs"]
   P["Private username"] --> F["Exported getUser"]
  end
@@ -1824,7 +1824,7 @@ npm publish
 ### 8. Package creation lifecycle
 
 ```mermaid
-flowchart TD
+graph TD
  A["Create project directory"] --> B["Initialize package (npm init)"]
  B --> C["Implement and export functions"]
  C --> D["Test the package"]
@@ -1995,7 +1995,7 @@ This assumes you have successfully published the example package under that name
 ### 8. npm publishing lifecycle
 
 ```mermaid
-flowchart TD
+graph TD
     A["Create Node.js package"] --> B["Configure package.json"]
     B --> C["Write and test code"]
     C --> D["Preview package contents"]
@@ -2108,7 +2108,7 @@ The `package-lock.json` solves this problem by recording the exact resolved vers
 ### 2. How does it work?
 
 ```mermaid
-flowchart TD
+graph TD
  A["package.json: ^4.18.2"] --> B["Without lockfile"]
  A --> C["With lockfile"]
  B --> D["Developer A: 4.18.2"]
@@ -2158,7 +2158,7 @@ Transitive dependencies are dependencies required by your direct dependencies.
 For example, your application depends on Express, and Express depends on other packages.
 
 ```mermaid
-flowchart TD
+graph TD
     A["Your Node.js application"] --> B["Express"]
     B --> C["body-parser"]
     B --> D["cookie"]
