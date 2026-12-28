@@ -46,6 +46,8 @@ Interview preparation for backend developers with approximately four years of ex
 
 35. [What is the purpose of package-lock.json?](#question-35)
 
+36. [What is a callback in Node.js?](#question-36)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -2264,5 +2266,257 @@ The answer is **No.** It records the entire resolved dependency tree, including 
 - `package.json` → Defines what dependencies your project needs.
 - `package-lock.json` → Records exactly which dependency versions were resolved.
 - `npm ci` → Installs dependencies reproducibly using the lockfile.
+
+---
+
+<a id="question-36"></a>
+
+## 36. What is a callback in Node.js?
+
+### Interview answer (exactly 50 words)
+
+A callback is a function passed as an argument to another function and executed when required, often after an asynchronous operation completes. Node.js uses callbacks extensively for handling file operations, network requests, and events. Error-first callbacks follow a convention where the first argument represents an error and subsequent arguments contain results.
+
+### 1. What is a callback function?
+
+In simple terms, a callback is a function that we pass to another function so that it can execute it when needed.
+
+```javascript
+function greet(name, callback) {
+    console.log(`Hello, ${name}`);
+    callback();
+}
+
+function complete() {
+    console.log('Task completed');
+}
+
+greet('John', complete);
+```
+
+**Output:**
+
+```text
+Hello, John
+Task completed
+```
+
+Here, `complete()` is a callback function passed to `greet()`.
+
+### 2. Asynchronous callback in Node.js
+
+Node.js commonly uses callbacks to handle asynchronous operations without blocking the main JavaScript thread.
+
+```javascript
+const fs = require('node:fs');
+
+console.log('Start');
+
+fs.readFile('file.txt', 'utf8', (err, data) => {
+    if (err) {
+        console.error(err);
+        return;
+    }
+
+    console.log(data);
+});
+
+console.log('End');
+```
+
+Assume `file.txt` contains `Hello Node.js`.
+
+**Output:**
+
+```text
+Start
+End
+Hello Node.js
+```
+
+### 3. How does an asynchronous callback work internally?
+
+```mermaid
+graph TD
+    A["Execute synchronous code"] --> B["Call asynchronous readFile"]
+    B --> C["Delegate filesystem operation"]
+    B --> D["Continue executing JavaScript"]
+    C --> E["File operation completes"]
+    E --> F["Callback becomes ready"]
+    F --> G["Event loop executes callback"]
+```
+
+**Step-by-step explanation:**
+
+1. Node.js executes `console.log('Start')`.
+2. `fs.readFile()` initiates an asynchronous filesystem operation.
+3. Node.js continues executing other JavaScript code.
+4. `console.log('End')` executes.
+5. The filesystem operation completes.
+6. The event loop executes the callback when the main thread is available.
+
+### 4. What is an error-first callback?
+
+Node.js traditionally follows an **error-first callback convention**.
+
+```javascript
+callback(error, result);
+```
+
+The first argument contains an error if the operation fails. If the operation succeeds, the first argument is typically `null`, and the second argument contains the result.
+
+**Example:**
+
+```javascript
+function divide(a, b, callback) {
+    if (b === 0) {
+        return callback(new Error('Cannot divide by zero'));
+    }
+
+    callback(null, a / b);
+}
+
+divide(10, 2, (err, result) => {
+    if (err) {
+        console.error(err.message);
+        return;
+    }
+
+    console.log(result);
+});
+```
+
+**Output:**
+
+```text
+5
+```
+
+If you call `divide(10, 0, callback)`, the callback receives an error instead.
+
+### 5. Synchronous vs asynchronous callbacks
+
+Not all callbacks are asynchronous. This is an important interview concept.
+
+**Synchronous callback:**
+
+```javascript
+console.log('Start');
+
+[1, 2, 3].forEach((num) => {
+    console.log(num);
+});
+
+console.log('End');
+```
+
+**Output:**
+
+```text
+Start
+1
+2
+3
+End
+```
+
+**Asynchronous callback:**
+
+```javascript
+console.log('Start');
+
+setTimeout(() => {
+    console.log('Callback executed');
+}, 1000);
+
+console.log('End');
+```
+
+**Output:**
+
+```text
+Start
+End
+Callback executed
+```
+
+| Feature | Synchronous callback | Asynchronous callback |
+|---|---|---|
+| Execution | During the function call | Later |
+| Caller waits for callback | Yes | No |
+| Event loop scheduling required | No | Typically yes |
+| Examples | `map()`, `filter()`, `forEach()` | `fs.readFile()`, `setTimeout()` |
+
+### 6. What is callback hell?
+
+Callback hell occurs when multiple dependent asynchronous operations are nested inside each other, making the code difficult to read, maintain and debug.
+
+```javascript
+getUser(userId, (err, user) => {
+    if (err) return handleError(err);
+
+    getOrders(user.id, (err, orders) => {
+        if (err) return handleError(err);
+
+        getPayment(orders[0].id, (err, payment) => {
+            if (err) return handleError(err);
+
+            console.log(payment);
+        });
+    });
+});
+```
+
+This illustrative example assumes the user has at least one order.
+
+This nested structure is also known as the **Pyramid of Doom**.
+
+### 7. How do you avoid callback hell?
+
+In modern Node.js applications, we commonly use Promises and `async/await`.
+
+Assuming the corresponding service methods return Promises:
+
+```javascript
+async function getPaymentDetails(userId) {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+
+    if (!orders.length) {
+        return null;
+    }
+
+    return getPayment(orders[0].id);
+}
+
+getPaymentDetails(userId)
+    .then(console.log)
+    .catch(console.error);
+```
+
+This improves readability, maintainability and error handling.
+
+### 8. Callback vs Promise vs async/await
+
+| Feature | Callback | Promise | Async/await |
+|---|---|---|---|
+| Syntax | Function argument | `.then()` | `await` |
+| Error handling | Error-first convention | `.catch()` | `try/catch` |
+| Readability | Difficult with nesting | Better | Generally easier |
+| Chaining | Nested callbacks | Promise chaining | Sequential-looking code |
+| Modern usage | Events and legacy APIs | Asynchronous operations | Asynchronous business logic |
+
+### Important interview tip
+
+If the interviewer asks, **"Are all callbacks asynchronous in Node.js?"**
+
+The answer is **No.** Callbacks can be synchronous or asynchronous depending on how the receiving function invokes them.
+
+**Remember:**
+
+- Callback → A function passed to another function.
+- Error-first callback → `callback(err, result)`.
+- Callback hell → Excessively nested callbacks.
+- Async/await → Cleaner handling of Promise-based asynchronous operations.
 
 ---
