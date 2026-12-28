@@ -48,6 +48,8 @@ Interview preparation for backend developers with approximately four years of ex
 
 36. [What is a callback in Node.js?](#question-36)
 
+37. [Explain callback hell and how to avoid it.](#question-37)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -2499,5 +2501,261 @@ The answer is **No.** Callbacks can be synchronous or asynchronous depending on 
 - Error-first callback → `callback(err, result)`.
 - Callback hell → Excessively nested callbacks.
 - Async/await → Cleaner handling of Promise-based asynchronous operations.
+
+---
+
+<a id="question-37"></a>
+
+## 37. Explain callback hell and how to avoid it.
+
+### Interview answer (exactly 50 words)
+
+Callback hell occurs when multiple asynchronous operations are nested inside callbacks, creating deeply indented code that becomes difficult to read, maintain, debug, and handle errors. It is commonly called the Pyramid of Doom. Developers can avoid callback hell using named functions, modularization, Promise chaining, and async/await for cleaner asynchronous workflows.
+
+### 1. What is callback hell?
+
+Callback hell occurs when one asynchronous operation depends on another operation, resulting in multiple nested callbacks.
+
+For example, suppose we need to perform the following backend operations:
+
+- Fetch user details.
+- Fetch the user's orders.
+- Fetch payment details for an order.
+- Send a confirmation email.
+
+Each operation depends on the result of the previous operation.
+
+### 2. Callback hell example
+
+```javascript
+getUser(userId, (err, user) => {
+    if (err) return handleError(err);
+
+    getOrders(user.id, (err, orders) => {
+        if (err) return handleError(err);
+
+        if (!orders.length) return;
+
+        getPayment(orders[0].id, (err, payment) => {
+            if (err) return handleError(err);
+
+            sendEmail(user.email, payment, (err) => {
+                if (err) return handleError(err);
+
+                console.log('Email sent successfully');
+            });
+        });
+    });
+});
+```
+
+This example assumes the service functions use error-first callbacks.
+
+As the number of dependent operations increases, the nesting becomes deeper.
+
+### 3. Why is it called the Pyramid of Doom?
+
+```text
+getUser()
+    └── getOrders()
+          └── getPayment()
+                └── sendEmail()
+                      └── Task completed
+```
+
+The indentation forms a pyramid-like structure, which is why callback hell is commonly known as the **Pyramid of Doom**.
+
+### 4. Disadvantages of callback hell
+
+| Problem | Explanation |
+|---|---|
+| Poor readability | Difficult to understand execution flow |
+| Difficult debugging | Errors are harder to trace |
+| Error handling | Repeated error checks |
+| Maintainability | Difficult to modify existing logic |
+| Code reusability | Nested logic is harder to reuse |
+
+### 5. Solution 1: Using named functions
+
+Instead of writing all callbacks inside each other, separate them into named functions.
+
+```javascript
+function handleUser(err, user) {
+    if (err) return handleError(err);
+
+    getOrders(user.id, handleOrders);
+}
+
+function handleOrders(err, orders) {
+    if (err) return handleError(err);
+
+    if (!orders.length) return;
+
+    getPayment(orders[0].id, handlePayment);
+}
+
+function handlePayment(err, payment) {
+    if (err) return handleError(err);
+
+    console.log(payment);
+}
+
+getUser(userId, handleUser);
+```
+
+This reduces nesting and improves code reusability, although error handling still needs to be managed explicitly.
+
+### 6. Solution 2: Using Promises
+
+Assuming the service functions return Promises:
+
+```javascript
+getUser(userId)
+    .then(user => getOrders(user.id))
+    .then(orders => {
+        if (!orders.length) return null;
+
+        return getPayment(orders[0].id);
+    })
+    .then(payment => {
+        console.log(payment);
+    })
+    .catch(error => {
+        console.error(error);
+    });
+```
+
+**Advantages:** Reduced nesting, centralized error handling and cleaner chaining.
+
+### 7. Solution 3: Using async/await (recommended)
+
+This is generally the preferred approach for modern Node.js backend business logic.
+
+```javascript
+async function processUserPayment(userId) {
+    const user = await getUser(userId);
+    const orders = await getOrders(user.id);
+
+    if (!orders.length) {
+        return null;
+    }
+
+    const payment = await getPayment(orders[0].id);
+
+    await sendEmail(user.email, payment);
+
+    return payment;
+}
+
+processUserPayment(userId)
+    .then(console.log)
+    .catch(console.error);
+```
+
+Here, asynchronous code looks similar to synchronous code, but waiting for a Promise does not block the main JavaScript thread.
+
+### 8. Callback hell vs async/await
+
+```text
+Callback hell              Async/await
+User                       User
+  └── Orders                 ↓
+       └── Payment         Orders
+            └── Email         ↓
+                           Payment
+                              ↓
+                           Email
+```
+
+| Feature | Callbacks | Promises | Async/await |
+|---|---|---|---|
+| Nesting | Can be deep | Reduced | Minimal |
+| Readability | Lower with nesting | Good | Generally better |
+| Error handling | Repeated error checks | `.catch()` | `try/catch` |
+| Maintainability | Difficult with nesting | Good | Generally better |
+
+### 9. How to convert callback-based functions into Promises?
+
+Node.js provides a built-in utility called `util.promisify()`.
+
+```javascript
+const fs = require('node:fs');
+const { promisify } = require('node:util');
+
+const readFile = promisify(fs.readFile);
+
+async function readData() {
+    const data = await readFile('file.txt', 'utf8');
+    console.log(data);
+}
+
+readData().catch(console.error);
+```
+
+`promisify()` converts compatible error-first callback functions into Promise-based functions.
+
+For filesystem operations, Node.js already provides a native Promise API:
+
+```javascript
+const { readFile } = require('node:fs/promises');
+
+async function readData() {
+    const data = await readFile('file.txt', 'utf8');
+    console.log(data);
+}
+
+readData().catch(console.error);
+```
+
+Prefer native Promise-based APIs when available.
+
+### 10. Can we use `Promise.all()` to avoid unnecessary waiting?
+
+Yes. When asynchronous operations are independent, we can execute them concurrently.
+
+**Sequential execution:**
+
+```javascript
+const user = await getUser(userId);
+const products = await getProducts();
+```
+
+**Concurrent execution:**
+
+```javascript
+const [user, products] = await Promise.all([
+    getUser(userId),
+    getProducts()
+]);
+```
+
+```text
+Sequential:
+getUser      [2s]
+getProducts      [2s]
+Total: 4 seconds
+
+Concurrent:
+getUser      [2s]
+getProducts  [2s]
+Total: 2 seconds
+```
+
+Illustrative execution times, assuming independent operations.
+
+Use `Promise.all()` only when operations do not depend on each other's results.
+
+### Important interview tip
+
+If the interviewer asks, **"Does async/await completely eliminate callbacks in Node.js?"**
+
+The answer is **No.** Async/await simplifies Promise-based asynchronous programming, but callbacks are still commonly used in event listeners, streams, middleware and callback-based APIs.
+
+**Remember:**
+
+- Callback hell → Deeply nested callbacks.
+- Promises → Cleaner asynchronous chaining.
+- Async/await → Readable asynchronous business logic.
+- `Promise.all()` → Concurrent execution of independent asynchronous operations.
 
 ---
