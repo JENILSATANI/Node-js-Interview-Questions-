@@ -37,6 +37,9 @@ Interview preparation for backend developers with approximately four years of ex
 29. [How do you clear the module cache in Node.js?](#question-29)
 30. [What is the difference between core modules and user-defined modules?](#question-30)
 
+31. [Explain __dirname and __filename in Node.js.](#question-31)
+32. [How does Node.js handle module scope?](#question-32)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -1378,5 +1381,290 @@ src/
 | User-defined | user.service.js, auth.js |
 | Third-party | Express, Mongoose, Axios |
 
+
+---
+
+<a id="question-31"></a>
+
+## 31. Explain `__dirname` and `__filename` in Node.js.
+
+### Interview answer
+
+`__dirname` and `__filename` are module-specific variables provided by Node.js in CommonJS modules. `__dirname` returns the absolute directory path of the current module, while `__filename` returns its absolute file path. They are commonly used for resolving file paths, accessing configuration files, serving static assets, and performing filesystem operations reliably across environments.
+
+### 1. What is `__dirname`?
+
+It returns the absolute path of the directory containing the currently executing module.
+
+```javascript
+console.log(__dirname);
+```
+
+**Output:**
+
+```text
+/project/src
+```
+
+### 2. What is `__filename`?
+
+It returns the absolute path of the current module, including its filename and extension.
+
+```javascript
+console.log(__filename);
+```
+
+**Output:**
+
+```text
+/project/src/index.cjs
+```
+
+### 3. Visual explanation
+
+```mermaid
+flowchart TD
+ A["project"] --> B["src"]
+ B --> C["index.cjs"]
+ B --> D["__dirname: /project/src"]
+ C --> E["__filename: /project/src/index.cjs"]
+```
+
+### 4. Difference between `__dirname` and `__filename`
+
+| Feature | `__dirname` | `__filename` |
+|---|---|---|
+| Returns | Directory path | Complete file path |
+| Absolute path | Yes | Yes |
+| Includes filename | No | Yes |
+| CommonJS support | Yes | Yes |
+| ES Modules support | Not directly | Not directly |
+
+### 5. Real-world example in Express.js
+
+Suppose you want to serve static images, CSS, and JavaScript files.
+
+```javascript
+const express = require('express');
+const path = require('node:path');
+
+const app = express();
+
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.listen(3000);
+```
+
+Here, `__dirname` ensures that the public directory is resolved relative to the current module, regardless of where the application was started.
+
+### 6. How to use them in ES Modules?
+
+Modern Node.js versions (21.2+ or 20.11+) support the following for local file modules:
+
+```javascript
+console.log(import.meta.dirname);
+console.log(import.meta.filename);
+```
+
+For older versions, you can use:
+
+```javascript
+import { fileURLToPath } from 'node:url';
+import { dirname } from 'node:path';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+console.log(__dirname);
+console.log(__filename);
+```
+
+### 7. Difference between `__dirname` and `process.cwd()`
+
+This is an important interview follow-up.
+
+| `__dirname` | `process.cwd()` |
+|---|---|
+| Current module's directory | Process's current working directory |
+| Fixed for the module | Can change during execution |
+| Module-specific | Process-specific |
+
+**Example:**
+
+```bash
+cd /project
+node src/index.cjs
+```
+
+```javascript
+console.log(__dirname);
+console.log(process.cwd());
+```
+
+**Output:**
+
+```text
+/project/src
+/project
+```
+
+### Important interview tip
+
+`__dirname` and `__filename` are not true global variables. Node.js provides them to each CommonJS module through its module wrapper.
+
+**Remember:**
+
+- `__dirname` → Current module's directory.
+- `__filename` → Current module's complete file path.
+- `process.cwd()` → Current working directory of the process.
+
+---
+
+<a id="question-32"></a>
+
+## 32. How does Node.js handle module scope?
+
+### Interview answer
+
+Node.js provides module scope by treating each file as a separate module. Variables, functions, and classes declared within a module remain private unless explicitly exported. CommonJS achieves this through a module wrapper function, while ES Modules use native JavaScript module scoping. This prevents naming conflicts and improves encapsulation and maintainability.
+
+### 1. What is module scope?
+
+In Node.js, every module has its own scope. Variables declared in one module cannot be directly accessed from another module.
+
+**user.cjs**
+
+```javascript
+const username = 'John';
+
+function getUser() {
+    return username;
+}
+
+module.exports = { getUser };
+```
+
+**app.cjs**
+
+```javascript
+const { getUser } = require('./user.cjs');
+
+console.log(getUser());
+console.log(typeof username);
+```
+
+**Output:**
+
+```text
+John
+undefined
+```
+
+Here, `username` remains private, but `getUser()` is accessible because we explicitly exported it.
+
+### 2. How does Node.js achieve module scope?
+
+Before executing a CommonJS module, Node.js wraps its code inside a function.
+
+This is called the **Module Wrapper Function**.
+
+```javascript
+(function (
+    exports,
+    require,
+    module,
+    __filename,
+    __dirname
+) {
+    // Your module code executes here
+});
+```
+
+This is why `require`, `module`, `exports`, `__dirname`, and `__filename` are available inside CommonJS modules.
+
+### 3. Visual explanation
+
+```mermaid
+flowchart LR
+ subgraph A["user.cjs"]
+  P["Private username"] --> F["Exported getUser"]
+ end
+ subgraph B["app.cjs"]
+  G["getUser()"]
+ end
+ F --> G
+```
+
+Only explicitly exported values are shared through the module interface. The private variable cannot be accessed directly.
+
+### 4. Module scope vs global scope
+
+| Feature | Module scope | Global scope |
+|---|---|---|
+| Accessibility | Within the module | Across modules in the same JS environment |
+| Declaration | `var`, `let`, `const` at module level | `globalThis.property` |
+| Encapsulation | Yes | No |
+| Naming conflicts | Reduced | Possible |
+| Recommended | Yes | Avoid unnecessary usage |
+
+### 5. Module scope in ES Modules
+
+ES Modules provide native module scope without using the CommonJS wrapper function.
+
+**user.mjs**
+
+```javascript
+const username = 'John';
+
+export function getUser() {
+    return username;
+}
+```
+
+**app.mjs**
+
+```javascript
+import { getUser } from './user.mjs';
+
+console.log(getUser());
+```
+
+**Output:**
+
+```text
+John
+```
+
+The `username` variable remains private to `user.mjs`.
+
+### 6. Real-world example
+
+Suppose you have a payment service that calculates transaction fees internally.
+
+**payment.service.cjs**
+
+```javascript
+function calculateFee(amount) {
+    return amount * 0.02;
+}
+
+function getTotalAmount(amount) {
+    return amount + calculateFee(amount);
+}
+
+module.exports = { getTotalAmount };
+```
+
+Other modules can access `getTotalAmount()`, but cannot directly access the internal `calculateFee()` function through the module's exports.
+
+This provides encapsulation and keeps internal business logic separate from the public interface.
+
+### Important interview tip
+
+If the interviewer asks, **"Are top-level variables declared using `var` global in Node.js?"**
+
+The answer is **No.** Inside a normal CommonJS or ES Module file, top-level variables are module-scoped, even when declared using `var`.
+
+**Remember:** Module scope provides privacy, prevents naming conflicts, promotes code reusability and improves maintainability.
 
 ---
