@@ -2,7 +2,7 @@
 
 Interview preparation for backend developers with approximately four years of experience.
 
-> Questions 1–18 are reconstructed study notes. Questions 19–30 retain the original interview-answer paragraphs in plain Markdown, with consolidated examples and tips.
+> Questions 1–18 are reconstructed study notes. Questions 19–30 retain the original interview-answer paragraphs in plain Markdown, with expanded examples, explanations, tables and GitHub-compatible diagrams. Earlier answers are reconstructed; this is not a verbatim transcript.
 
 ## Contents
 
@@ -55,6 +55,18 @@ console.log(process.version);
 
 Node.js is a runtime, not a programming language or framework.
 
+### Detailed explanation and examples
+
+Node.js runs JavaScript outside the browser. V8 executes JavaScript; Node provides server APIs and libuv coordinates asynchronous work.
+
+```mermaid
+flowchart LR
+ A[JavaScript] --> B[V8]
+ A --> C[Node APIs]
+ C --> D[libuv and OS]
+```
+
+
 
 ---
 
@@ -76,6 +88,17 @@ console.log(os.platform());
 ### Important interview tip
 
 Use node:path instead of hardcoded path separators.
+
+### Detailed explanation and examples
+
+Use the same application source on different operating systems. Native binaries may need rebuilding.
+
+```javascript
+const path = require('node:path');
+console.log(path.join('src', 'index.js'));
+```
+
+On Windows the separator is typically a backslash; on Linux it is a forward slash.
 
 
 ---
@@ -99,6 +122,19 @@ Promise.all([fs.readFile('a.txt'), fs.readFile('b.txt')]).then(console.log).catc
 
 Concurrency does not necessarily mean parallel JavaScript execution.
 
+### Detailed explanation and examples
+
+Imagine two HTTP requests arriving while a database query is pending. The event loop can start the second request without waiting for the first query.
+
+```mermaid
+flowchart LR
+ A[Requests] --> B[Main JS thread]
+ B --> C[Async I/O]
+ C --> D[Ready callbacks]
+ D --> B
+```
+
+
 
 ---
 
@@ -120,6 +156,15 @@ fs.readFile('file.txt', (err, data) => { if (err) return console.error(err); con
 ### Important interview tip
 
 Network I/O generally does not require a thread pool worker.
+
+### Detailed explanation and examples
+
+| Component | Responsibility |
+| --- | --- |
+| V8 | Executes JavaScript |
+| libuv | Event loop and thread pool |
+| OS | Network readiness and completion |
+The default libuv pool size is four; selected crypto, filesystem and DNS operations use it. Increasing the pool is not a universal performance fix.
 
 
 ---
@@ -145,6 +190,27 @@ console.log('End');
 
 Output: Start, End, Promise, Timer.
 
+### Detailed explanation and examples
+
+First execute synchronous code, then process queued microtasks at checkpoints, then eligible event loop callbacks.
+
+```mermaid
+flowchart TD
+ A[Call stack] --> B[nextTick and microtasks]
+ B --> C[Event loop callbacks]
+ C --> B
+```
+
+**Output:**
+
+```text
+Start
+End
+Promise
+Timer
+```
+
+
 
 ---
 
@@ -166,6 +232,29 @@ setTimeout(() => console.log('Timer'), 0);
 ### Important interview tip
 
 Top-level timer versus immediate ordering is not guaranteed. Microtasks are not event loop phases.
+
+### Detailed explanation and examples
+
+| Phase | Purpose |
+| --- | --- |
+| Timers | Eligible timeout and interval callbacks |
+| Pending callbacks | Deferred system callbacks |
+| Idle/prepare | Internal work |
+| Poll | I/O events |
+| Check | setImmediate callbacks |
+| Close callbacks | Selected close events |
+
+```mermaid
+flowchart TD
+ A[Timers] --> B[Pending callbacks]
+ B --> C[Idle / prepare]
+ C --> D[Poll]
+ D --> E[Check]
+ E --> F[Close callbacks]
+ F --> A
+```
+
+This is a conceptual cycle; modern libuv timer scheduling changed in Node 20. nextTick and Promise queues are not phases.
 
 
 ---
@@ -189,6 +278,20 @@ process.nextTick(() => console.log('Next tick'));
 ### Important interview tip
 
 Output: Next tick, Immediate.
+
+### Detailed explanation and examples
+
+| Feature | process.nextTick() | setImmediate() |
+| --- | --- | --- |
+| Execution | After current operation | Check phase |
+| Risk | Recursive calls can starve I/O | Yields to event loop |
+**Output:**
+
+```text
+Next tick
+Immediate
+```
+
 
 
 ---
@@ -214,6 +317,17 @@ process.nextTick(() => console.log('Next tick'));
 
 CommonJS output: Next tick, Promise, Timer. ES module evaluation can change nextTick ordering.
 
+### Detailed explanation and examples
+
+Promise handlers and queueMicrotask use the V8 microtask queue. nextTick uses a separate Node queue. In ordinary CommonJS execution, nextTick is drained before Promise microtasks.
+
+```text
+Next tick
+Promise
+Timer
+```
+
+
 
 ---
 
@@ -235,6 +349,15 @@ console.log(isMainThread);
 ### Important interview tip
 
 Use worker threads for CPU-intensive JavaScript.
+
+### Detailed explanation and examples
+
+Node.js can perform work in parallel even though the main JavaScript thread executes one callback at a time.
+| Mechanism | Use |
+| --- | --- |
+| Event loop | Concurrent I/O |
+| libuv pool | Selected native operations |
+| Worker threads | Parallel CPU-intensive JavaScript |
 
 
 ---
@@ -259,6 +382,17 @@ console.log(data.toString());
 
 Avoid synchronous file reads in frequently executed request handlers.
 
+### Detailed explanation and examples
+
+An expensive loop delays timers and HTTP callbacks. Compare synchronous file reading with asynchronous reading:
+
+```javascript
+const { readFile } = require('node:fs/promises');
+readFile('file.txt', 'utf8').then(console.log).catch(console.error);
+console.log('Other work');
+```
+
+
 
 ---
 
@@ -282,6 +416,23 @@ setTimeout(() => console.log('Timer'), 0);
 
 The timer delay is a minimum threshold, not an exact execution time.
 
+### Detailed explanation and examples
+
+| API | When it runs |
+| --- | --- |
+| process.nextTick | After current operation |
+| setImmediate | Check phase |
+| setTimeout | Eligible timer processing |
+Inside an I/O callback, setImmediate normally runs before a newly scheduled zero-delay timer.
+
+```javascript
+require('node:fs').readFile(__filename, () => {
+  setTimeout(() => console.log('Timer'), 0);
+  setImmediate(() => console.log('Immediate'));
+});
+```
+
+
 
 ---
 
@@ -303,6 +454,17 @@ readFile('file.txt', 'utf8').then(console.log).catch(console.error);
 ### Important interview tip
 
 Database network requests generally use asynchronous sockets rather than the filesystem thread pool.
+
+### Detailed explanation and examples
+
+Network sockets generally use OS asynchronous facilities. Filesystem requests commonly use the libuv pool. Awaiting a database query suspends the async function, not the entire Node.js process.
+
+```javascript
+async function getUser(User, id) {
+  return await User.findById(id);
+}
+```
+
 
 
 ---
@@ -326,6 +488,21 @@ console.log(path.join('src', 'index.js'));
 
 Use the node: prefix to explicitly identify built-in modules.
 
+### Detailed explanation and examples
+
+| Module | Purpose |
+| --- | --- |
+| fs | File operations |
+| http | HTTP servers |
+| path | Paths |
+| os | OS information |
+| events | Event emitters |
+| crypto | Cryptography |
+| stream | Streaming |
+| url | URLs |
+| util | Utilities |
+| worker_threads | Parallel JS |
+
 
 ---
 
@@ -348,6 +525,15 @@ console.log(typeof process);
 
 Node.js does not provide a browser DOM by default.
 
+### Detailed explanation and examples
+
+| Feature | Node.js | Browser |
+| --- | --- | --- |
+| DOM | Not built in | Available in window contexts |
+| Filesystem | Node APIs | Restricted browser APIs |
+| Global object | globalThis | globalThis |
+| Typical usage | Backend | Frontend |
+
 
 ---
 
@@ -369,6 +555,10 @@ http.createServer((req, res) => res.end('Hello')).listen(3000);
 ### Important interview tip
 
 Node.js is not universally faster than other runtimes.
+
+### Detailed explanation and examples
+
+Real-world use cases include REST APIs, WebSocket services, streaming uploads and database-backed applications. CPU-heavy tasks such as image processing can require separate workers.
 
 
 ---
@@ -394,6 +584,14 @@ app.listen(3000);
 
 Express and NestJS run on Node.js; they do not replace the runtime.
 
+### Detailed explanation and examples
+
+| Technology | Role |
+| --- | --- |
+| Node.js | Runtime |
+| Express | Minimal routing and middleware framework |
+| NestJS | Structured framework with dependency injection |
+
 
 ---
 
@@ -416,6 +614,29 @@ console.log(port);
 
 Use --env-file on supported Node.js versions or dotenv to load a local environment file.
 Additional topic — uncaught exceptions: log the fatal error, exit nonzero, and let a supervisor restart the process. Do not continue normal operation.
+
+### Detailed explanation and examples
+
+Environment variables separate configuration from source code. Never commit real credentials.
+
+```dotenv
+PORT=3000
+```
+
+```bash
+node --env-file=.env index.js
+```
+
+**Uncaught exceptions:** use normal try/catch for expected failures; for fatal uncaught errors, log synchronously and exit nonzero.
+
+```javascript
+process.on('uncaughtException', err => {
+  require('node:fs').writeSync(2, `${err.stack}\n`);
+  process.exit(1);
+});
+```
+
+
 
 ---
 
@@ -443,6 +664,24 @@ package.json defines a Node.js project's metadata, scripts, dependencies, develo
 
 dependencies are needed at runtime; devDependencies are generally for development. Commit the lockfile for reproducible installations.
 
+### Detailed explanation and examples
+
+| Field | Purpose |
+| --- | --- |
+| name / version | Package metadata |
+| scripts | Runnable commands |
+| dependencies | Runtime packages |
+| devDependencies | Development packages |
+| type | Module format |
+| engines | Supported runtime versions |
+
+```bash
+npm install
+npm ci
+npm start
+```
+
+
 
 ---
 
@@ -468,6 +707,16 @@ npm install -g typescript
 
 npm install can update the lockfile; npm ci installs from the lockfile and fails if it disagrees with package.json.
 
+### Detailed explanation and examples
+
+Think of npm as a tool that helps you use existing libraries instead of writing everything from scratch. Installing Express adds it to dependencies; installing Nodemon with --save-dev adds it to devDependencies.
+| File | Purpose |
+| --- | --- |
+| package.json | Stores project metadata, scripts and dependencies. |
+| package-lock.json | Locks exact dependency versions for consistent installations. |
+| node_modules/ | Contains installed packages. |
+**Remember:** npm is the package manager; Node.js is the JavaScript runtime.
+
 
 ---
 
@@ -491,6 +740,24 @@ yarn add nodemon --dev
 ### Important interview tip
 
 npm uses package-lock.json; Yarn uses yarn.lock. Use one package manager consistently.
+
+### Detailed explanation and examples
+
+Both npm and Yarn solve the same problem: managing packages and dependencies in Node.js projects.
+
+```bash
+npm install
+yarn install
+```
+| Feature | npm | Yarn |
+| --- | --- | --- |
+| Installation | Comes with Node.js | Installed separately |
+| Lockfile | package-lock.json | yarn.lock |
+| Add package | npm install | yarn add |
+| Remove package | npm uninstall | yarn remove |
+| Run scripts | npm run dev | yarn dev |
+| Workspaces | Supported | Supported |
+**Which one do you prefer?** I have mostly worked with npm because it comes with Node.js and provides everything required for dependency management. However, I'm also familiar with Yarn. Both are good choices, and the selection depends on the project's existing setup.
 
 
 ---
@@ -522,6 +789,27 @@ console.log(add(10, 20)); // 30
 
 Use .mjs or type: module in package.json for ESM; .cjs explicitly selects CommonJS.
 
+### Detailed explanation and examples
+
+Both systems help us split code into multiple files and reuse functions, classes, and variables.
+| Feature | CommonJS | ES Modules |
+| --- | --- | --- |
+| Import | require() | import |
+| Export | module.exports | export |
+| Loading | Synchronous require() | Static imports, asynchronous module loading |
+| Top-level await | Not supported natively | Supported |
+| File extension | .cjs | .mjs |
+| Default format | Traditionally .js | With type: module |
+**How to enable ES Modules?**
+
+```json
+{
+  "type": "module"
+}
+```
+
+Node.js treats .js files as ES Modules within that package scope.
+
 
 ---
 
@@ -549,6 +837,57 @@ console.log(subtract(20, 10)); // 10
 
 Assigning exports = {} breaks its reference to module.exports. Assign module.exports directly to replace the exported value.
 
+### Detailed explanation and examples
+
+**require():** imports built-in modules, third-party packages, or local modules.
+
+```javascript
+const fs = require('fs');
+const express = require('express');
+const math = require('./math');
+```
+
+**module.exports:** exposes functions, objects, classes, or values.
+
+```javascript
+// math.cjs
+function add(a, b) { return a + b; }
+module.exports = add;
+```
+
+```javascript
+// app.cjs
+const add = require('./math.cjs');
+console.log(add(10, 20)); // 30
+```
+
+```mermaid
+flowchart TD
+ A[module.exports] --> C[Same object]
+ B[exports] --> C
+```
+| Feature | module.exports | exports |
+| --- | --- | --- |
+| Purpose | Defines exported value | Shorthand reference |
+| Export functions | Yes | Yes, as properties |
+| Direct reassignment | Supported | Does not change exported value |
+| Returned by require() | Yes | Not directly |
+**Incorrect:**
+```javascript
+exports = { name: 'Node.js' };
+```
+
+**Correct:**
+```javascript
+module.exports = { name: 'Node.js' };
+```
+
+Or:
+```javascript
+exports.name = 'Node.js';
+```
+
+
 
 ---
 
@@ -574,6 +913,38 @@ if (true) { const fs = await import('node:fs'); }
 ### Important interview tip
 
 Dynamic import returns a Promise. Tree shaking is generally performed by bundlers, not automatically by Node.js.
+
+### Detailed explanation and examples
+
+Static imports must be declared at the module's top level. Dynamic import() returns a Promise.
+
+```javascript
+if (true) {
+  const fs = require('fs');
+}
+```
+| Feature | require() | import |
+| --- | --- | --- |
+| Module system | CommonJS | ES Modules |
+| Loading | Synchronous | Supports asynchronous loading |
+| Conditional loading | Supported | Through dynamic import() |
+| Static analysis | Limited | Supported |
+| Tree shaking | Limited | Better supported by bundlers |
+| Top-level await | Not supported in CommonJS | Supported |
+**Tree shaking:**
+```javascript
+// math.js
+export const add = (a, b) => a + b;
+export const subtract = (a, b) => a - b;
+```
+
+```javascript
+// app.js
+import { add } from './math.js';
+console.log(add(10, 20));
+```
+
+A compatible bundler can remove unused subtract when safe.
 
 
 ---
@@ -603,6 +974,33 @@ console.log(a.name);
 
 Run node a.cjs. Output: Module A, Module B. Move shared functionality into a separate module.
 
+### Detailed explanation and examples
+
+When module A depends on module B, and module B also depends on module A:
+
+```mermaid
+flowchart LR
+ A[Module A] --> B[Module B]
+ B --> A
+```
+
+Node starts loading A, exports its name, loads B, and returns partially initialized A when B requests it. Both modules finish execution.
+
+```text
+Module A
+Module B
+```
+
+Problems include undefined values, runtime errors and difficult debugging. Move common functionality into a shared module:
+
+```mermaid
+flowchart TD
+ A[Module A] --> C[Shared module C]
+ B[Module B] --> C
+```
+
+Prefer dependency injection, shared utilities and separation of responsibilities.
+
 
 ---
 
@@ -626,6 +1024,46 @@ import { readFile, writeFile } from 'node:fs/promises';
 ### Important interview tip
 
 Selecting specific functions does not mean Node.js evaluates only those functions.
+
+### Detailed explanation and examples
+
+**CommonJS:** use object destructuring.
+
+```javascript
+// math.cjs
+exports.add = (a, b) => a + b;
+exports.subtract = (a, b) => a - b;
+exports.multiply = (a, b) => a * b;
+```
+
+```javascript
+// app.cjs
+const { add, multiply } = require('./math.cjs');
+console.log(add(10, 20)); // 30
+console.log(multiply(10, 20)); // 200
+```
+
+**ES Modules:** use named imports.
+
+```javascript
+// math.mjs
+export const add = (a, b) => a + b;
+export const subtract = (a, b) => a - b;
+export const multiply = (a, b) => a * b;
+```
+
+```javascript
+// app.mjs
+import { add, multiply } from './math.mjs';
+console.log(add(10, 20)); // 30
+console.log(multiply(10, 20)); // 200
+```
+| CommonJS | ES Modules |
+| --- | --- |
+| Object destructuring | Named imports |
+| Runtime property extraction | Statically analyzable imports |
+| Limited tree shaking | Better tree shaking support |
+Selecting functions does not automatically reduce runtime memory or loading time.
 
 
 ---
@@ -652,6 +1090,39 @@ console.log(require.resolve('express'));
 
 Relative paths resolve from the importing file. ESM relative file imports require explicit extensions; CommonJS supports extension searching.
 
+### Detailed explanation and examples
+
+Built-in modules require no installation. Relative paths are resolved from the importing file; absolute paths identify a filesystem location.
+
+```javascript
+const config = require('/app/config.js');
+```
+| Symbol | Meaning |
+| --- | --- |
+| ./ | Current directory |
+| ../ | Parent directory |
+| ../../ | Two directories above |
+For a file in /project/src/controllers, package lookup can proceed as follows:
+
+```mermaid
+flowchart TD
+ A[/project/src/controllers/node_modules] --> B[/project/src/node_modules]
+ B --> C[/project/node_modules]
+ C --> D[/node_modules]
+```
+| CommonJS | ES Modules |
+| --- | --- |
+| require('./user') | import user from './user.js' |
+| Extension searching | Explicit relative file extensions |
+| Directory resolution | No default directory imports |
+| require.resolve() | import.meta.resolve() |
+
+```javascript
+console.log(import.meta.resolve('express'));
+```
+
+require.resolve returns a path without executing the target module. Missing CommonJS modules throw MODULE_NOT_FOUND.
+
 
 ---
 
@@ -677,6 +1148,46 @@ npm install --save-dev nodemon
 ### Important interview tip
 
 Global installation does not make a package directly importable by default. Prefer local dev dependencies and npm scripts.
+
+### Detailed explanation and examples
+
+Local packages are installed in the project directory. Global packages are commonly command-line tools available through PATH.
+
+```text
+my-project/
+  node_modules/
+    express/
+  package.json
+  package-lock.json
+  index.js
+```
+
+```javascript
+const express = require('express');
+```
+
+```bash
+nodemon index.js
+```
+| Feature | Local | Global |
+| --- | --- | --- |
+| Installation | npm install package | npm install -g package |
+| Location | Project directory | Global npm directory |
+| Scope | Project-specific | CLI tools across projects |
+| package.json | Recorded by default | Not recorded |
+| Direct import | Supported | Not supported by default |
+**Best practice:** configure a local development dependency and script.
+
+```json
+{
+  "scripts": { "dev": "nodemon index.js" }
+}
+```
+
+```bash
+npm run dev
+```
+
 
 
 ---
@@ -706,6 +1217,36 @@ console.log(require.cache[require.resolve('./user.cjs')]);
 
 Module loaded prints once. ESM also caches modules, but has no equivalent public cache API. Module caching differs from Redis data caching.
 
+### Detailed explanation and examples
+
+Node loads and executes a module on the first require, then returns cached exports on subsequent calls.
+
+```mermaid
+flowchart TD
+ A[require module] --> B{Cached?}
+ B -->|Yes| C[Return cached exports]
+ B -->|No| D[Load and execute]
+ D --> E[Cache and return exports]
+```
+
+```text
+Module loaded
+true
+```
+
+```javascript
+console.log(require.cache);
+delete require.cache[require.resolve('./user.cjs')];
+const user = require('./user.cjs');
+```
+| Feature | CommonJS | ES Modules |
+| --- | --- | --- |
+| Automatic caching | Yes | Yes |
+| Cache identification | Resolved filename | Resolved URL |
+| Access cache | require.cache | No equivalent public API |
+| Manually clear cache | Supported | No direct supported API |
+Clearing cache does not update existing references or automatically clear dependent modules. Module caching avoids repeated execution and preserves shared state.
+
 
 ---
 
@@ -734,6 +1275,36 @@ require('./user.cjs');
 
 Output: Module loaded twice. Existing references, dependent modules, connections, and timers are not automatically cleared. Restarting the process is generally safer in production.
 
+### Detailed explanation and examples
+
+require.resolve identifies the cache key; delete removes the entry.
+
+```javascript
+delete require.cache[require.resolve('./user.cjs')];
+```
+
+```text
+Module loaded
+Module loaded
+```
+
+```mermaid
+flowchart TD
+ A[First require: execute] --> B[Second require: cached]
+ B --> C[Delete cache entry]
+ C --> D[Third require: execute again]
+```
+
+**Can we clear the entire CommonJS cache?**
+
+```javascript
+for (const key of Object.keys(require.cache)) {
+  delete require.cache[key];
+}
+```
+
+Not recommended in production: duplicate initialization and resource leaks may result. ES Modules have no equivalent public cache clearing API.
+
 
 ---
 
@@ -760,6 +1331,39 @@ console.log(add(10, 20)); // 30
 ### Important interview tip
 
 Core: fs, http, crypto. User-defined: user.service.js, auth.js. Third-party: Express, Mongoose, Axios.
+
+### Detailed explanation and examples
+
+Core modules are provided by Node.js itself and do not require npm installation. User-defined modules are custom files created by developers.
+| Module | Purpose |
+| --- | --- |
+| fs | File system operations |
+| http | HTTP servers |
+| path | File paths |
+| os | OS information |
+| crypto | Cryptography |
+| events | Event-driven programming |
+| stream | Streaming |
+| url | URL handling |
+| util | Utilities || Feature | Core modules | User-defined modules |
+| --- | --- | --- |
+| Created by | Node.js | Developers |
+| Installation | Not required | Not required for local files |
+| Purpose | Built-in functionality | Custom application logic |
+| Import | require('node:fs') | require('./math.cjs') |
+```text
+src/
+  controllers/user.controller.js
+  services/user.service.js
+  middleware/auth.middleware.js
+  utils/response.js
+  index.js
+```
+| Module type | Examples |
+| --- | --- |
+| Core | fs, http, crypto |
+| User-defined | user.service.js, auth.js |
+| Third-party | Express, Mongoose, Axios |
 
 
 ---
