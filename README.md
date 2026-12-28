@@ -60,6 +60,12 @@ Interview preparation for backend developers with approximately four years of ex
 44. [How do you perform sequential async operations?](#question-44)
 45. [Difference between process.nextTick() and setImmediate()](#question-45)
 
+46. [How do streams handle backpressure in Node.js?](#question-46)
+47. [How do you implement event-driven architecture in Node.js?](#question-47)
+48. [Explain EventEmitter and its use cases.](#question-48)
+49. [How do you remove a listener from an EventEmitter?](#question-49)
+50. [How do you promisify a callback-based function?](#question-50)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -3269,5 +3275,268 @@ repeat();
 ```
 
 Do not run this example in a production process. Prefer setImmediate() to yield control back to the event loop.
+
+---
+
+<a id="question-46"></a>
+
+## 46. How do streams handle backpressure in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Backpressure occurs when a readable stream produces data faster than a writable stream can consume it. Node.js manages backpressure using internal buffers, highWaterMark, and drain events. When write() returns false, producers should pause until the drain event occurs. The pipe() and pipeline() methods automatically manage backpressure, preventing excessive memory consumption.
+
+### Flow control
+
+```text
+Readable (100 MB/s) → Buffer → Writable (20 MB/s)
+write() returns false → Pause
+drain event → Resume
+```
+
+```javascript
+readable.on('data', chunk => {
+    if (!writable.write(chunk)) readable.pause();
+});
+writable.on('drain', () => readable.resume());
+readable.on('end', () => writable.end());
+```
+
+This demonstrates flow control only; production code needs error handling.
+
+### Recommended approach
+
+```javascript
+const fs = require('node:fs');
+const { pipeline } = require('node:stream/promises');
+
+async function copyFile() {
+    await pipeline(
+        fs.createReadStream('input.txt'),
+        fs.createWriteStream('output.txt')
+    );
+    console.log('File copied successfully');
+}
+copyFile().catch(console.error);
+```
+
+| Concept | Purpose |
+|---|---|
+| highWaterMark | Buffering threshold |
+| write() returns false | Stop writing temporarily |
+| pause() | Pauses readable data flow |
+| drain | Signals writing can resume |
+| pipeline() | Manages backpressure and error cleanup |
+
+**Interview tip:** highWaterMark is not a strict memory limit.
+
+---
+
+<a id="question-47"></a>
+
+## 47. How do you implement event-driven architecture in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Event-driven architecture is a design pattern where components communicate by producing and consuming events. Node.js provides the EventEmitter class to register listeners and emit events. For distributed applications, message brokers like Kafka or RabbitMQ enable communication between services, improving scalability, loose coupling, maintainability, and asynchronous processing across different application components.
+
+### Architecture
+
+```text
+Order Created
+      ↓
+EventEmitter
+      ├── Send Email
+      ├── Update Inventory
+      └── Send Notification
+```
+
+```javascript
+const EventEmitter = require('node:events');
+const emitter = new EventEmitter();
+emitter.on('order.created', order => {
+    console.log(`Email sent: ${order.id}`);
+});
+emitter.on('order.created', order => {
+    console.log(`Inventory updated: ${order.id}`);
+});
+emitter.emit('order.created', { id: 101 });
+```
+
+**Output:**
+
+```text
+Email sent: 101
+Inventory updated: 101
+```
+
+| Tool | Purpose |
+|---|---|
+| EventEmitter | Internal application events |
+| Redis Pub/Sub | Real-time messaging |
+| Kafka | Distributed event streaming |
+| RabbitMQ | Message queuing |
+| BullMQ | Background job processing |
+
+**Interview tip:** EventEmitter invokes listeners synchronously in registration order. Use suitable brokers for cross-process communication, persistence and retries.
+
+---
+
+<a id="question-48"></a>
+
+## 48. Explain EventEmitter and its use cases.
+
+### Interview answer (exactly 50 words)
+
+EventEmitter is a built-in Node.js class that enables communication between components through events. It allows developers to register listeners using on() or once() and trigger events using emit(). EventEmitter is commonly used in streams, notifications, custom events, connection management, and event-driven applications, helping developers build modular and loosely coupled systems.
+
+### Execution flow
+
+```text
+Producer → emit('event') → EventEmitter
+                              ├── Listener 1
+                              ├── Listener 2
+                              └── Listener 3
+```
+
+```javascript
+const EventEmitter = require('node:events');
+const emitter = new EventEmitter();
+emitter.on('user.registered', user => {
+    console.log(`Welcome ${user.name}`);
+});
+emitter.emit('user.registered', { name: 'Jenil' });
+```
+
+**Output:** Welcome Jenil
+
+| Method | Purpose |
+|---|---|
+| on() | Registers listener |
+| once() | Registers one-time listener |
+| emit() | Triggers event |
+| off() | Removes listener |
+| listenerCount() | Counts listeners |
+
+Use cases: stream data/end/error events, registration notifications, order events, database connections and background job completion.
+
+**Interview tip:** An unhandled error event throws and may terminate the process if uncaught.
+
+```javascript
+emitter.on('error', error => console.error(error.message));
+emitter.emit('error', new Error('Something failed'));
+```
+
+---
+
+<a id="question-49"></a>
+
+## 49. How do you remove a listener from an EventEmitter?
+
+### Interview answer (exactly 50 words)
+
+In Node.js, listeners can be removed from an EventEmitter using removeListener() or its alias off(). Both methods require the event name and the original listener function reference. The removeAllListeners() method removes multiple listeners. Removing unnecessary listeners helps prevent memory leaks, duplicate executions, and unexpected behavior while managing application resources effectively.
+
+### Practical example
+
+```javascript
+const EventEmitter = require('node:events');
+const emitter = new EventEmitter();
+function greet() {
+    console.log('Hello World');
+}
+emitter.on('greet', greet);
+emitter.emit('greet');
+emitter.off('greet', greet);
+emitter.emit('greet');
+```
+
+**Output:** Hello World
+
+The second emit() produces no output.
+
+| Method | Purpose |
+|---|---|
+| on() | Registers listener |
+| once() | Registers one-time listener |
+| off() | Removes specific listener |
+| removeListener() | Same as off() |
+| removeAllListeners('greet') | Removes listeners for one event |
+| removeAllListeners() | Removes all listeners |
+
+**Interview tip:** Different anonymous functions have different references.
+
+```javascript
+emitter.on('test', () => console.log('Hello'));
+// Does not remove original listener
+emitter.off('test', () => console.log('Hello'));
+```
+
+Use the original function reference. Avoid removing listeners owned by other modules.
+
+---
+
+<a id="question-50"></a>
+
+## 50. How do you promisify a callback-based function?
+
+### Interview answer (exactly 50 words)
+
+Promisification converts callback-based functions into functions that return Promises. Node.js provides the built-in util.promisify() method, which works with standard error-first callbacks. It allows developers to use async/await instead of nested callbacks, simplifying asynchronous operations, improving readability, and providing centralized error handling. Custom promisification is also possible using the Promise constructor.
+
+### Using util.promisify()
+
+```javascript
+const { promisify } = require('node:util');
+function add(a, b, callback) {
+    callback(null, a + b);
+}
+const addAsync = promisify(add);
+async function main() {
+    const result = await addAsync(10, 20);
+    console.log(result);
+}
+main().catch(console.error);
+```
+
+**Output:** 30
+
+```text
+Callback function → promisify() → Promise
+                                    ├── resolve(result)
+                                    └── reject(error)
+                                           ↓
+                                       async/await
+```
+
+### Manual promisification
+
+```javascript
+function addAsync(a, b) {
+    return new Promise((resolve, reject) => {
+        add(a, b, (err, result) => {
+            if (err) return reject(err);
+            resolve(result);
+        });
+    });
+}
+```
+
+Replace the previous addAsync declaration with this alternative, using the original add function.
+
+### Real-world example
+
+```javascript
+const fs = require('node:fs');
+const { promisify } = require('node:util');
+const readFile = promisify(fs.readFile);
+readFile('file.txt', 'utf8')
+    .then(console.log)
+    .catch(console.error);
+```
+
+Prefer node:fs/promises when available.
+
+**Interview tip:** promisify expects a final error-first callback argument by default: callback(error, result). For nonstandard callbacks, use a custom Promise wrapper or util.promisify.custom.
 
 ---
