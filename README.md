@@ -164,6 +164,7 @@ Network I/O generally does not require a thread pool worker.
 | V8 | Executes JavaScript |
 | libuv | Event loop and thread pool |
 | OS | Network readiness and completion |
+
 The default libuv pool size is four; selected crypto, filesystem and DNS operations use it. Increasing the pool is not a universal performance fix.
 
 
@@ -285,6 +286,7 @@ Output: Next tick, Immediate.
 | --- | --- | --- |
 | Execution | After current operation | Check phase |
 | Risk | Recursive calls can starve I/O | Yields to event loop |
+
 **Output:**
 
 ```text
@@ -423,6 +425,7 @@ The timer delay is a minimum threshold, not an exact execution time.
 | process.nextTick | After current operation |
 | setImmediate | Check phase |
 | setTimeout | Eligible timer processing |
+
 Inside an I/O callback, setImmediate normally runs before a newly scheduled zero-delay timer.
 
 ```javascript
@@ -715,6 +718,7 @@ Think of npm as a tool that helps you use existing libraries instead of writing 
 | package.json | Stores project metadata, scripts and dependencies. |
 | package-lock.json | Locks exact dependency versions for consistent installations. |
 | node_modules/ | Contains installed packages. |
+
 **Remember:** npm is the package manager; Node.js is the JavaScript runtime.
 
 
@@ -757,6 +761,7 @@ yarn install
 | Remove package | npm uninstall | yarn remove |
 | Run scripts | npm run dev | yarn dev |
 | Workspaces | Supported | Supported |
+
 **Which one do you prefer?** I have mostly worked with npm because it comes with Node.js and provides everything required for dependency management. However, I'm also familiar with Yarn. Both are good choices, and the selection depends on the project's existing setup.
 
 
@@ -800,6 +805,7 @@ Both systems help us split code into multiple files and reuse functions, classes
 | Top-level await | Not supported natively | Supported |
 | File extension | .cjs | .mjs |
 | Default format | Traditionally .js | With type: module |
+
 **How to enable ES Modules?**
 
 ```json
@@ -872,6 +878,7 @@ flowchart TD
 | Export functions | Yes | Yes, as properties |
 | Direct reassignment | Supported | Does not change exported value |
 | Returned by require() | Yes | Not directly |
+
 **Incorrect:**
 ```javascript
 exports = { name: 'Node.js' };
@@ -931,6 +938,7 @@ if (true) {
 | Static analysis | Limited | Supported |
 | Tree shaking | Limited | Better supported by bundlers |
 | Top-level await | Not supported in CommonJS | Supported |
+
 **Tree shaking:**
 ```javascript
 // math.js
@@ -1063,6 +1071,7 @@ console.log(multiply(10, 20)); // 200
 | Object destructuring | Named imports |
 | Runtime property extraction | Statically analyzable imports |
 | Limited tree shaking | Better tree shaking support |
+
 Selecting functions does not automatically reduce runtime memory or loading time.
 
 
@@ -1102,13 +1111,14 @@ const config = require('/app/config.js');
 | ./ | Current directory |
 | ../ | Parent directory |
 | ../../ | Two directories above |
+
 For a file in /project/src/controllers, package lookup can proceed as follows:
 
 ```mermaid
 flowchart TD
- A[/project/src/controllers/node_modules] --> B[/project/src/node_modules]
- B --> C[/project/node_modules]
- C --> D[/node_modules]
+ A["/project/src/controllers/node_modules"] --> B["/project/src/node_modules"]
+ B --> C["/project/node_modules"]
+ C --> D["/node_modules"]
 ```
 | CommonJS | ES Modules |
 | --- | --- |
@@ -1176,6 +1186,7 @@ nodemon index.js
 | Scope | Project-specific | CLI tools across projects |
 | package.json | Recorded by default | Not recorded |
 | Direct import | Supported | Not supported by default |
+
 **Best practice:** configure a local development dependency and script.
 
 ```json
@@ -1245,6 +1256,7 @@ const user = require('./user.cjs');
 | Cache identification | Resolved filename | Resolved URL |
 | Access cache | require.cache | No equivalent public API |
 | Manually clear cache | Supported | No direct supported API |
+
 Clearing cache does not update existing references or automatically clear dependent modules. Module caching avoids repeated execution and preserves shared state.
 
 
@@ -1351,6 +1363,7 @@ Core modules are provided by Node.js itself and do not require npm installation.
 | Installation | Not required | Not required for local files |
 | Purpose | Built-in functionality | Custom application logic |
 | Import | require('node:fs') | require('./math.cjs') |
+
 ```text
 src/
   controllers/user.controller.js
