@@ -84,6 +84,12 @@ Interview preparation for backend developers with approximately four years of ex
 64. [How do you implement file upload in Node.js?](#question-64)
 65. [What is the difference between Buffer and String?](#question-65)
 
+66. [How do you convert a Buffer to a String and vice versa?](#question-66)
+67. [How do you handle file permissions in Node.js?](#question-67)
+68. [How do you delete files asynchronously?](#question-68)
+69. [How do you read a JSON file asynchronously?](#question-69)
+70. [How do you use fs.promises API?](#question-70)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -4413,5 +4419,245 @@ console.log(str.length); // 2
 console.log(Buffer.from(str).length); // 4
 ```
 String length measures UTF-16 code units; Buffer length measures bytes.
+
+---
+
+<a id="question-66"></a>
+
+## 66. How do you convert a Buffer to a String and vice versa?
+
+### Interview answer (exactly 50 words)
+
+Node.js provides Buffer.from() to convert strings into Buffer objects and the toString() method to convert buffers back into strings. Both methods support encodings such as UTF-8, Base64, and hexadecimal. Choosing the correct encoding ensures accurate data conversion, especially when handling binary files, network communication, encryption, and text processing operations efficiently.
+
+### Example
+```javascript
+const buffer = Buffer.from('Hello', 'utf8');
+console.log(buffer);
+console.log(buffer.toString('utf8'));
+console.log(buffer.toString('hex'));
+console.log(buffer.toString('base64'));
+```
+```text
+<Buffer 48 65 6c 6c 6f>
+Hello
+48656c6c6f
+SGVsbG8=
+```
+**Interview tip:** Base64 is encoding, not encryption.
+```javascript
+const encoded = Buffer.from('Hello').toString('base64');
+console.log(Buffer.from(encoded, 'base64').toString('utf8')); // Hello
+```
+
+---
+
+<a id="question-67"></a>
+
+## 67. How do you handle file permissions in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Node.js provides filesystem methods such as chmod(), chown(), access(), and stat() to manage file permissions and ownership. Developers can assign read, write, and execute permissions using octal values. Proper permission management prevents unauthorized access, protects sensitive files, and ensures applications have appropriate privileges while performing filesystem operations securely and efficiently.
+
+Read = 4, write = 2, execute = 1.
+
+| Mode | Owner | Group | Others |
+|---|---|---|---|
+| 0o777 | rwx | rwx | rwx |
+| 0o755 | rwx | r-x | r-x |
+| 0o644 | rw- | r-- | r-- |
+| 0o600 | rw- | --- | --- |
+| 0o400 | r-- | --- | --- |
+
+### Change permissions
+```javascript
+const fs = require('node:fs/promises');
+async function changePermission() {
+    await fs.chmod('file.txt', 0o644);
+    console.log('Permissions updated');
+}
+changePermission().catch(console.error);
+```
+Output on success: Permissions updated.
+
+### Check accessibility
+```javascript
+const fs = require('node:fs/promises');
+const { constants } = require('node:fs');
+async function checkPermission() {
+    await fs.access('file.txt', constants.R_OK | constants.W_OK);
+    console.log('File is readable and writable');
+}
+checkPermission().catch(console.error);
+```
+chmod changes mode, chown changes ownership, access checks accessibility, stat retrieves metadata.
+
+**Interview tip:** Avoid access() as a precheck before reading or writing; handle operation errors directly to avoid TOCTOU races. POSIX permissions assume Linux/macOS; Windows support differs.
+
+---
+
+<a id="question-68"></a>
+
+## 68. How do you delete files asynchronously?
+
+### Interview answer (exactly 50 words)
+
+Node.js provides the unlink() method to delete files asynchronously without blocking the event loop. Developers can use callback-based or Promise-based filesystem APIs to handle deletion operations. The rm() method also supports removing files and directories. Proper error handling is essential when files do not exist or permissions prevent successful deletion.
+
+### Callback
+```javascript
+const fs = require('node:fs');
+fs.unlink('file.txt', err => {
+    if (err) return console.error(err);
+    console.log('File deleted successfully');
+});
+```
+### Async/await
+```javascript
+const fs = require('node:fs/promises');
+async function deleteFile(filePath) {
+    try {
+        await fs.unlink(filePath);
+        console.log('File deleted successfully');
+    } catch (err) {
+        if (err.code === 'ENOENT') {
+            console.log('File does not exist');
+            return;
+        }
+        throw err;
+    }
+}
+deleteFile('file.txt').catch(console.error);
+```
+### rm()
+```javascript
+const fs = require('node:fs/promises');
+fs.rm('file.txt', { force: true }).catch(console.error);
+```
+force ignores missing targets, not permission errors.
+
+| Method | Execution | Purpose |
+|---|---|---|
+| unlink() | Async | Delete file |
+| unlinkSync() | Sync | Delete file |
+| rm() | Async | Remove files or directories |
+| rmSync() | Sync | Remove files or directories |
+
+Common errors: ENOENT, EACCES, EPERM, EISDIR (platform dependent).
+
+**Interview tip:** Avoid existence prechecks; handle ENOENT directly. Run examples independently on disposable files.
+
+---
+
+<a id="question-69"></a>
+
+## 69. How do you read a JSON file asynchronously?
+
+### Interview answer (exactly 50 words)
+
+Node.js provides the readFile() method through the filesystem module to read JSON files asynchronously. After reading the file using UTF-8 encoding, developers can convert its contents into JavaScript values using JSON.parse(). The Promise-based filesystem API supports async/await, enabling cleaner syntax, non-blocking file operations, and handling of filesystem and parsing errors.
+
+### users.json
+```json
+{"name":"Jenil","age":25,"role":"Backend Developer"}
+```
+### Callback
+```javascript
+const fs = require('node:fs');
+fs.readFile('users.json', 'utf8', (err, data) => {
+    if (err) return console.error(err);
+    try {
+        console.log(JSON.parse(data));
+    } catch (err) {
+        console.error('Invalid JSON:', err.message);
+    }
+});
+```
+### Async/await
+```javascript
+const fs = require('node:fs/promises');
+async function readJSON(filePath) {
+    const data = await fs.readFile(filePath, 'utf8');
+    return JSON.parse(data);
+}
+readJSON('users.json').then(console.log).catch(console.error);
+```
+```text
+{ name: 'Jenil', age: 25, role: 'Backend Developer' }
+```
+| Feature | require() | readFile() |
+|---|---|---|
+| Execution | Sync | Async I/O |
+| Parsing | Automatic | Manual |
+| Module caching | Yes | No |
+
+**Interview tip:** JSON.parse() is synchronous. For very large JSON files, consider a streaming parser or worker threads. JSON.parse() can return any valid JSON value, not only objects.
+
+---
+
+<a id="question-70"></a>
+
+## 70. How do you use fs.promises API?
+
+### Interview answer (exactly 50 words)
+
+The fs.promises API provides Promise-based filesystem methods in Node.js, allowing developers to perform asynchronous file operations using async/await instead of callbacks. It supports reading, writing, deleting, and managing files and directories. This API improves readability, simplifies error handling, avoids callback nesting, and enables efficient non-blocking filesystem operations in backend applications.
+
+### Import
+```javascript
+const fs = require('node:fs/promises');
+```
+ES modules alternative:
+```javascript
+import * as fs from 'node:fs/promises';
+```
+### Async/await
+```javascript
+const fs = require('node:fs/promises');
+async function manageFile() {
+    await fs.writeFile('file.txt', 'Hello Node.js');
+    const data = await fs.readFile('file.txt', 'utf8');
+    console.log(data);
+    await fs.appendFile('file.txt', '\nWelcome');
+    await fs.unlink('file.txt');
+    console.log('File deleted successfully');
+}
+manageFile().catch(console.error);
+```
+```text
+Hello Node.js
+File deleted successfully
+```
+Run in a scratch directory: the example overwrites and deletes file.txt.
+
+```text
+Application → fs.promises → libuv thread pool → Promise settlement
+```
+| Method | Purpose |
+|---|---|
+| readFile() | Read |
+| writeFile() | Create or overwrite |
+| appendFile() | Append |
+| unlink() | Delete |
+| mkdir() | Create directory |
+| readdir() | List directory |
+| stat() | Metadata |
+| rename() | Rename or move |
+| copyFile() | Copy |
+
+### Concurrent independent operations
+```javascript
+const fs = require('node:fs/promises');
+async function readFiles() {
+    const [file1, file2] = await Promise.all([
+        fs.readFile('file1.txt', 'utf8'),
+        fs.readFile('file2.txt', 'utf8')
+    ]);
+    console.log(file1, file2);
+}
+readFiles().catch(console.error);
+```
+**Interview tip:** await pauses the async function, not the event loop. Avoid uncoordinated concurrent writes to the same file.
 
 ---
