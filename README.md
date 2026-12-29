@@ -162,6 +162,12 @@ Interview preparation for backend developers with approximately four years of ex
 129. [How do you handle CPU-bound tasks in Node.js?](#question-129)
 130. [Difference between child_process and worker_threads.](#question-130)
 
+131. [How do you monitor memory usage?](#question-131)
+132. [How do you detect and prevent memory leaks?](#question-132)
+133. [How do you profile Node.js applications?](#question-133)
+134. [How do you optimize Node.js startup time?](#question-134)
+135. [How do you implement caching in Node.js?](#question-135)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -6328,5 +6334,111 @@ execFile(process.execPath, ['--version'], (err, stdout) => {
 ```
 
 **Interview tip:** Use worker_threads for parallel JavaScript computation, child_process for external programs or process isolation. Avoid shell concatenation.
+
+---
+
+<a id="question-131"></a>
+
+## 131. How do you monitor memory usage?
+
+### Interview answer (exactly 50 words)
+
+Node.js provides process.memoryUsage() to monitor memory consumption, including resident set size, heap allocation, heap usage, external memory, and ArrayBuffer allocations. Developers track these metrics using monitoring tools, periodic measurements, and production observability platforms. Analyzing memory trends helps identify memory leaks, allocations, garbage collection pressure, and potential application stability issues early.
+
+### Example
+
+```javascript
+for (const [key, value] of Object.entries(process.memoryUsage())) {
+    console.log(key, (value / 1024 / 1024).toFixed(2), 'MiB');
+}
+```
+
+**Interview tip:** RSS, heapTotal, heapUsed, external and arrayBuffers overlap. Rising RSS alone does not establish a leak.
+
+---
+
+<a id="question-132"></a>
+
+## 132. How do you detect and prevent memory leaks?
+
+### Interview answer (exactly 50 words)
+
+Memory leaks occur when applications retain references to objects that are no longer needed, preventing garbage collection. Developers detect leaks using heap snapshots, memory profiling, and monitoring memory trends. Preventing leaks involves removing unused listeners, clearing timers, limiting caches, releasing resources, and avoiding unnecessary global references that retain objects indefinitely.
+
+### Example
+
+```javascript
+const v8 = require('node:v8');
+console.log(v8.writeHeapSnapshot());
+```
+
+**Interview tip:** Compare snapshots and post-GC heap baselines. Snapshots block execution, consume memory and may contain secrets.
+
+---
+
+<a id="question-133"></a>
+
+## 133. How do you profile Node.js applications?
+
+### Interview answer (exactly 50 words)
+
+Profiling Node.js applications identifies performance bottlenecks by measuring CPU usage, memory allocations, event loop delays, and function execution time. Developers use built-in V8 profiling, Chrome DevTools, diagnostic reports, and application monitoring tools. Profiling helps locate operations, inefficient algorithms, memory leaks, and blocking code, enabling targeted optimization based on measured behavior.
+
+### Example
+
+```bash
+node --cpu-prof app.js
+# Alternatively, allocation profiling:
+node --heap-prof app.js
+```
+
+**Interview tip:** Inspect profiles in Chrome DevTools. Use perf_hooks monitorEventLoopDelay for event loop latency.
+
+---
+
+<a id="question-134"></a>
+
+## 134. How do you optimize Node.js startup time?
+
+### Interview answer (exactly 50 words)
+
+Node.js startup optimization reduces the time required for applications to become ready to serve requests. Developers minimize unnecessary dependencies, defer nonessential initialization, avoid synchronous startup operations, and use efficient module loading. Parallelizing initialization tasks, optimizing configuration loading, and measuring startup performance improve deployment responsiveness, container scaling, and serverless cold starts.
+
+### Example
+
+```javascript
+async function start() {
+    await Promise.all([connectDatabase(), connectRedis()]);
+    app.listen(3000);
+}
+start().catch(err => { console.error(err); process.exit(1); });
+```
+
+**Interview tip:** Assumes existing app and independent connection functions. Do not report readiness before critical dependencies are ready.
+
+---
+
+<a id="question-135"></a>
+
+## 135. How do you implement caching in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Caching stores accessed data in faster storage to reduce database queries and improve response times. Node.js applications use in-memory caches or distributed systems such as Redis. Common strategies include cache-aside, write-through, and write-behind. Proper expiration, invalidation, and key management maintain data consistency while improving application scalability and reducing backend load.
+
+### Example
+
+```javascript
+async function getUser(id) {
+    const key = `user:${id}`;
+    const cached = await redis.get(key);
+    if (cached !== null) return JSON.parse(cached);
+    const user = await User.findById(id).select('_id name email').lean();
+    if (user) await redis.set(key, JSON.stringify(user), { EX: 300 });
+    return user;
+}
+```
+
+**Interview tip:** Requires connected Redis and Mongoose. Invalidate after writes; consider stale refill races, stampedes, outages and tenant-scoped keys.
 
 ---
