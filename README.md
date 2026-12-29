@@ -150,6 +150,12 @@ Interview preparation for backend developers with approximately four years of ex
 119. [How do you hash passwords in Node.js?](#question-119)
 120. [Difference between JWT and session-based authentication.](#question-120)
 
+121. [How do you implement HTTPS in Node.js?](#question-121)
+122. [How do you manage secrets in Node.js applications?](#question-122)
+123. [How do you prevent brute-force attacks?](#question-123)
+124. [How do you validate user input securely?](#question-124)
+125. [How do you sanitize data before database insertion?](#question-125)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -6097,5 +6103,117 @@ console.log(jwt.verify(token, secret, { algorithms: ['HS256'] }).sub);
 ```
 
 **Interview tip:** Output: 101. Use a high-entropy secret and validate issuer and audience in production. Sessions support server-side revocation; JWT revocation needs additional design. JWTs can use cookies.
+
+---
+
+<a id="question-121"></a>
+
+## 121. How do you implement HTTPS in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Node.js implements HTTPS using its built-in https module, which establishes encrypted communication through TLS certificates and private keys. Developers configure secure servers to protect data confidentiality, integrity, and server identity. Production applications terminate TLS at reverse proxies or load balancers, simplifying certificate management and enabling secure communication across distributed infrastructure.
+
+### Example
+
+```javascript
+const https = require('node:https');
+const fs = require('node:fs');
+https.createServer({ key: fs.readFileSync('private-key.pem'), cert: fs.readFileSync('certificate.pem'), minVersion: 'TLSv1.2' }, (req, res) => res.end('Secure HTTPS server')).listen(3443);
+```
+
+**Interview tip:** Requires a valid certificate and matching key. Reverse proxies can terminate TLS; configure proxy trust and protect upstream traffic.
+
+---
+
+<a id="question-122"></a>
+
+## 122. How do you manage secrets in Node.js applications?
+
+### Interview answer (exactly 50 words)
+
+Secrets management protects configuration such as database credentials, API keys, and signing keys from unauthorized exposure. Node.js applications access secrets through environment variables or dedicated secret management services. Developers should avoid hardcoding credentials, restrict access, rotate secrets regularly, validate required configuration, and prevent sensitive values from appearing in application logs.
+
+### Example
+
+```javascript
+for (const key of ['DATABASE_URL', 'JWT_SECRET', 'STRIPE_SECRET_KEY']) {
+    if (!process.env[key]) throw new Error('Missing configuration: ' + key);
+}
+```
+
+**Interview tip:** Use environment variables or a secret manager. Exclude .env files from Git. Rotate exposed credentials; gitignore does not remove existing history.
+
+---
+
+<a id="question-123"></a>
+
+## 123. How do you prevent brute-force attacks?
+
+### Interview answer (exactly 50 words)
+
+Brute-force attacks repeatedly attempt authentication using guessed credentials. Node.js applications mitigate these attacks through rate limiting, progressive delays, temporary account restrictions, and multifactor authentication. Monitoring failed login attempts and using generic authentication errors provide protection. Distributed rate limiters backed by Redis maintain consistent restrictions across multiple application instances and servers.
+
+### Example
+
+```javascript
+const { rateLimit } = require('express-rate-limit');
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: 'draft-8', legacyHeaders: false, skipSuccessfulRequests: true, message: { error: 'Too many login attempts' } });
+app.post('/login', loginLimiter, loginController);
+```
+
+**Interview tip:** Assumes failed logins return unsuccessful HTTP statuses. Combine IP and account limits, MFA and shared Redis counters. Configure trusted proxies correctly.
+
+---
+
+<a id="question-124"></a>
+
+## 124. How do you validate user input securely?
+
+### Interview answer (exactly 50 words)
+
+Secure input validation ensures data conforms to expected types, formats, lengths, ranges, and business rules. Node.js applications use schema validation libraries such as Zod, Joi, or ArkType to validate requests before processing. Allowlist validation, rejection of unexpected fields, and database constraints reduce malformed data, injection vulnerabilities, and unauthorized field modifications.
+
+### Example
+
+```javascript
+const { z } = require('zod');
+const schema = z.object({ name: z.string().trim().min(2).max(100), email: z.string().trim().email().max(254), age: z.number().int().min(18).max(120) }).strict();
+app.use(express.json({ limit: '100kb' }));
+app.post('/users', (req, res) => {
+    const result = schema.safeParse(req.body);
+    if (!result.success) return res.status(400).json({ message: 'Invalid input' });
+    res.json(result.data);
+});
+```
+
+**Interview tip:** Validate body, params, query and files. Use parsed allowlisted fields, not raw req.body. Database constraints enforce uniqueness.
+
+---
+
+<a id="question-125"></a>
+
+## 125. How do you sanitize data before database insertion?
+
+### Interview answer (exactly 50 words)
+
+Data sanitization transforms input into an representation before storage or processing. Node.js applications normalize strings, remove unwanted content when necessary, and explicitly select permitted fields. Parameterized database queries prevent SQL injection, while schema validation ensures data correctness. Sanitization must remain context-specific to avoid corrupting legitimate input or weakening security protections.
+
+### Example
+
+```javascript
+const { z } = require('zod');
+const schema = z.object({ name: z.string().trim().min(2).max(100), email: z.string().trim().email().max(254) }).strict();
+app.post('/users', async (req, res, next) => {
+    const result = schema.safeParse(req.body);
+    if (!result.success) return res.status(400).json({ message: 'Invalid input' });
+    try {
+        await pool.execute('INSERT INTO users (name, email) VALUES (?, ?)', [result.data.name, result.data.email]);
+        res.status(201).json({ message: 'User created' });
+    } catch (err) { next(err); }
+});
+```
+
+**Interview tip:** Assumes MySQL pool and JSON middleware. Preserve legitimate punctuation and passwords. Validate MongoDB scalar query values; use context-aware output encoding for XSS.
 
 ---
