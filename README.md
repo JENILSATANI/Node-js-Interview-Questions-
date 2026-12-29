@@ -174,6 +174,12 @@ Interview preparation for backend developers with approximately four years of ex
 139. [How do you implement logging for performance monitoring?](#question-139)
 140. [How do you use Node.js with a reverse proxy like Nginx?](#question-140)
 
+141. [How do you debug Node.js applications?](#question-141)
+142. [What is the Node.js debugger?](#question-142)
+143. [How do you use console.time() and console.timeEnd() for profiling?](#question-143)
+144. [How do you write unit tests for Node.js apps?](#question-144)
+145. [What are Mocha/Chai/Jest, and how do you use them with Node.js?](#question-145)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -6563,5 +6569,104 @@ server {
 ```
 
 **Interview tip:** HTTP example only. Configure TLS in production, bind backend to loopback, set Express trust proxy to loopback for this topology, and run nginx -t.
+
+---
+
+<a id="question-141"></a>
+
+## 141. How do you debug Node.js applications?
+
+### Interview answer (exactly 50 words)
+
+Debugging Node.js applications involves identifying and resolving runtime errors, unexpected behavior, and performance issues. Developers use console logging, the built-in Node.js Inspector, Chrome DevTools, and VS Code debugging tools. Breakpoints, stack traces, variable inspection, and structured logs help isolate problems and understand application execution during development and production troubleshooting sessions.
+
+### Example
+
+```bash
+node --inspect-brk app.js
+```
+
+**Interview tip:** Connect using chrome://inspect. Never expose the Inspector publicly.
+
+---
+
+<a id="question-142"></a>
+
+## 142. What is the Node.js debugger?
+
+### Interview answer (exactly 50 words)
+
+The Node.js debugger is a built-in debugging facility that allows developers to pause application execution, inspect variables, evaluate expressions, and navigate code using breakpoints. It supports command-line debugging and graphical interfaces through the Inspector protocol. Developers use it to investigate application behavior, identify logical errors, and understand execution flow interactively.
+
+### Example
+
+```bash
+node inspect app.js
+```
+
+**Interview tip:** Commands: cont, next, step, out, repl, backtrace. --inspect-brk pauses at startup.
+
+---
+
+<a id="question-143"></a>
+
+## 143. How do you use console.time() and console.timeEnd() for profiling?
+
+### Interview answer (exactly 50 words)
+
+Node.js provides console.time() and console.timeEnd() to measure elapsed execution time between two points using matching labels. These methods help developers identify slow functions, database queries, and asynchronous operations. They are useful for basic performance measurements, while dedicated profiling tools provide deeper insights into CPU usage, memory allocation, and execution bottlenecks.
+
+### Example
+
+```javascript
+async function main() {
+    console.time('fetchData');
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    console.timeEnd('fetchData');
+}
+main().catch(console.error);
+```
+
+**Interview tip:** Expected approximately one second. Use request-local performance.now() for concurrent measurements.
+
+---
+
+<a id="question-144"></a>
+
+## 144. How do you write unit tests for Node.js apps?
+
+### Interview answer (exactly 50 words)
+
+Unit testing verifies functions or components independently from external dependencies. Node.js supports unit testing through its built-in test runner and frameworks such as Jest or Mocha. Developers define expected behavior, execute functions with controlled inputs, and assert results. Mocking dependencies ensures tests remain isolated, deterministic, fast, and maintainable over time.
+
+### Example
+
+```javascript
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const add = (a, b) => a + b;
+test('adds numbers', () => assert.equal(add(10, 20), 30));
+```
+
+**Interview tip:** Save as math.test.js and run node --test math.test.js. Arrange, Act, Assert.
+
+---
+
+<a id="question-145"></a>
+
+## 145. What are Mocha/Chai/Jest, and how do you use them with Node.js?
+
+### Interview answer (exactly 50 words)
+
+Mocha is a JavaScript testing framework, Chai provides assertion utilities, and Jest offers an integrated testing framework with assertions, mocking, and coverage reporting. Node.js developers use these tools to write unit and integration tests. They support asynchronous testing, test organization, and automated verification of application functionality throughout the development lifecycle.
+
+### Example
+
+```javascript
+// Jest example: npm install --save-dev jest
+test('multiplies numbers', () => expect(5 * 4).toBe(20));
+```
+
+**Interview tip:** Run npx jest. Mocha runs tests, Chai supplies assertions, Jest integrates both plus mocking and coverage.
 
 ---
