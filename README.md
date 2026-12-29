@@ -168,6 +168,12 @@ Interview preparation for backend developers with approximately four years of ex
 134. [How do you optimize Node.js startup time?](#question-134)
 135. [How do you implement caching in Node.js?](#question-135)
 
+136. [How do you handle slow clients and avoid blocking?](#question-136)
+137. [How do you handle large concurrent requests?](#question-137)
+138. [What is PM2 and how does it help?](#question-138)
+139. [How do you implement logging for performance monitoring?](#question-139)
+140. [How do you use Node.js with a reverse proxy like Nginx?](#question-140)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -6440,5 +6446,122 @@ async function getUser(id) {
 ```
 
 **Interview tip:** Requires connected Redis and Mongoose. Invalidate after writes; consider stale refill races, stampedes, outages and tenant-scoped keys.
+
+---
+
+<a id="question-136"></a>
+
+## 136. How do you handle slow clients and avoid blocking?
+
+### Interview answer (exactly 50 words)
+
+Slow clients can consume connections and memory by reading responses or sending requests gradually. Node.js handles them using nonblocking I/O, stream backpressure, request timeouts, connection limits, and controlled buffering. Developers should avoid synchronous operations, configure reverse proxies, monitor event loop latency, and terminate inactive connections to maintain responsiveness under workloads.
+
+### Example
+
+```javascript
+const http = require('node:http');
+const server = http.createServer({ requestTimeout: 30000, headersTimeout: 10000, keepAliveTimeout: 5000, connectionsCheckingInterval: 1000 }, (req, res) => res.end('Success'));
+server.setTimeout(30000, socket => socket.destroy());
+server.listen(3000);
+```
+
+**Interview tip:** Use pipeline for slow consumers. Socket inactivity timeouts are not business deadlines.
+
+---
+
+<a id="question-137"></a>
+
+## 137. How do you handle large concurrent requests?
+
+### Interview answer (exactly 50 words)
+
+Node.js handles concurrent requests using an event-driven architecture, nonblocking I/O, and asynchronous operations. Developers improve concurrency through connection pooling, caching, horizontal scaling, load balancing, and background job queues. Rate limiting, backpressure, and worker threads prevent resource exhaustion while maintaining application responsiveness and stability under heavy traffic and sustained production workloads.
+
+### Example
+
+```javascript
+const mysql = require('mysql2/promise');
+const pool = mysql.createPool({ host: process.env.DB_HOST, user: process.env.DB_USER, password: process.env.DB_PASSWORD, database: process.env.DB_NAME, connectionLimit: 20, waitForConnections: true, queueLimit: 100 });
+app.get('/users', async (req, res, next) => {
+    try { const [users] = await pool.execute('SELECT id, name FROM users LIMIT 100'); res.json(users); }
+    catch (err) { next(err); }
+});
+```
+
+**Interview tip:** Bound concurrency and queues. Pool limits apply per process; tune against total database capacity. Load-test realistic workloads.
+
+---
+
+<a id="question-138"></a>
+
+## 138. What is PM2 and how does it help?
+
+### Interview answer (exactly 50 words)
+
+PM2 is a production process manager for Node.js applications that simplifies deployment, monitoring, and process management. It supports automatic restarts, cluster mode, centralized logs, graceful reloads, and startup persistence. PM2 improves application availability by managing worker processes, recovering from crashes, and utilizing multiple CPU cores efficiently during production application execution.
+
+### Example
+
+```javascript
+module.exports = { apps: [{ name: 'backend-api', script: './app.js', instances: 'max', exec_mode: 'cluster', autorestart: true, restart_delay: 1000, max_memory_restart: '500M', env: { NODE_ENV: 'production' } }] };
+```
+
+**Interview tip:** Save as ecosystem.config.js in a CommonJS project, run pm2 start ecosystem.config.js. Graceful reload requires shutdown handling.
+
+---
+
+<a id="question-139"></a>
+
+## 139. How do you implement logging for performance monitoring?
+
+### Interview answer (exactly 50 words)
+
+Performance logging records request duration, response status, errors, resource usage, and application events to identify operational bottlenecks. Node.js applications use structured logging libraries such as Pino or Winston with monitoring platforms. Request identifiers, latency measurements, log levels, and centralized aggregation help developers troubleshoot failures, analyze performance, and maintain production reliability.
+
+### Example
+
+```javascript
+const pinoHttp = require('pino-http');
+const { randomUUID } = require('node:crypto');
+app.use(pinoHttp({ genReqId: () => randomUUID(), redact: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'], serializers: { req: req => ({ id: req.id, method: req.method }) } }));
+```
+
+**Interview tip:** Install pino-http. Track p95/p99 latency and error rates; avoid sensitive URLs and request bodies.
+
+---
+
+<a id="question-140"></a>
+
+## 140. How do you use Node.js with a reverse proxy like Nginx?
+
+### Interview answer (exactly 50 words)
+
+Nginx acts as a reverse proxy between clients and Node.js application servers, forwarding incoming requests to backend instances. It provides load balancing, TLS termination, static file serving, request buffering, and connection management. This architecture improves scalability, security, and performance while allowing Node.js applications to focus on business logic and processing.
+
+### Example
+
+```nginx
+upstream node_backend {
+    least_conn;
+    server 127.0.0.1:3000;
+    server 127.0.0.1:3001;
+}
+server {
+    listen 80;
+    server_name api.example.com;
+    location / {
+        proxy_pass http://node_backend;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 60s;
+    }
+}
+```
+
+**Interview tip:** HTTP example only. Configure TLS in production, bind backend to loopback, set Express trust proxy to loopback for this topology, and run nginx -t.
 
 ---
