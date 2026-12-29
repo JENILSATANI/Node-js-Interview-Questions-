@@ -78,6 +78,12 @@ Interview preparation for backend developers with approximately four years of ex
 59. [How do you create directories programmatically?](#question-59)
 60. [How do you handle large files efficiently?](#question-60)
 
+61. [What is the difference between streams and buffers?](#question-61)
+62. [How do you pipe streams together?](#question-62)
+63. [What is a readable stream, writable stream, duplex stream?](#question-63)
+64. [How do you implement file upload in Node.js?](#question-64)
+65. [What is the difference between Buffer and String?](#question-65)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -4141,5 +4147,271 @@ copyFile().catch(console.error);
 | highWaterMark | Buffering threshold |
 
 **Interview tip:** For a 10 GB CSV with 2 GB RAM, use a streaming CSV parser, bounded batches and database writes that respect backpressure. A stream chunk is not necessarily a complete CSV record.
+
+---
+
+<a id="question-61"></a>
+
+## 61. What is the difference between streams and buffers?
+
+### Interview answer (exactly 50 words)
+
+A Buffer represents a fixed-length sequence of bytes stored in memory, whereas a Stream processes data incrementally over time. Buffers are useful for handling binary data directly, while streams are suitable for large files and continuous data transfers. Streams often use buffers internally to temporarily store chunks during data processing.
+
+### Buffer
+```javascript
+const buffer = Buffer.from('Hello Node.js');
+console.log(buffer);
+console.log(buffer.toString());
+```
+Output:
+```text
+<Buffer 48 65 6c 6c 6f 20 4e 6f 64 65 2e 6a 73>
+Hello Node.js
+```
+
+### Stream
+```javascript
+const fs = require('node:fs');
+const stream = fs.createReadStream('file.txt');
+stream.on('data', chunk => {
+    console.log(Buffer.isBuffer(chunk));
+    console.log(chunk.toString());
+});
+stream.on('error', console.error);
+```
+For a file containing Hello in one chunk, output is true followed by Hello.
+
+| Feature | Buffer | Stream |
+|---|---|---|
+| Purpose | Store bytes | Transfer or process data |
+| Size | Fixed length | Potentially unlimited flow |
+| Memory | Allocated size | Depends on buffering |
+| Backpressure | Not directly supported | Supported |
+
+**Interview tip:** Binary streams commonly use buffers internally. Buffer is storage; stream is flow.
+
+---
+
+<a id="question-62"></a>
+
+## 62. How do you pipe streams together?
+
+### Interview answer (exactly 50 words)
+
+Node.js provides the pipe() method to connect readable streams with writable streams, allowing data to flow automatically between them. It manages backpressure and reduces manual data handling. The pipeline() method is preferred for production applications because it additionally handles error propagation, stream cleanup, and completion notification across multiple connected streams.
+
+### pipe()
+```javascript
+const fs = require('node:fs');
+const readable = fs.createReadStream('input.txt');
+const writable = fs.createWriteStream('output.txt');
+readable.on('error', err => writable.destroy(err));
+writable.on('error', err => {
+    readable.destroy();
+    console.error(err);
+});
+readable.pipe(writable);
+```
+
+### pipeline()
+```javascript
+const fs = require('node:fs');
+const { pipeline } = require('node:stream/promises');
+async function copyFile() {
+    await pipeline(
+        fs.createReadStream('input.txt'),
+        fs.createWriteStream('output.txt')
+    );
+    console.log('File copied successfully');
+}
+copyFile().catch(console.error);
+```
+Output on success: File copied successfully.
+
+### Compression
+```javascript
+const fs = require('node:fs');
+const { createGzip } = require('node:zlib');
+const { pipeline } = require('node:stream/promises');
+pipeline(
+    fs.createReadStream('input.txt'),
+    createGzip(),
+    fs.createWriteStream('input.txt.gz')
+).catch(console.error);
+```
+```text
+Readable → Transform → Writable
+File     → Compress  → GZIP file
+```
+
+| Feature | pipe() | pipeline() |
+|---|---|---|
+| Backpressure | Automatic | Automatic |
+| Error handling | Manual | Automatic propagation |
+| Cleanup on failure | Manual | Automatic |
+| Promise API | No | stream/promises |
+
+**Interview tip:** Prefer pipeline() for connected stream cleanup and error handling.
+
+---
+
+<a id="question-63"></a>
+
+## 63. What is a readable stream, writable stream, duplex stream?
+
+### Interview answer (exactly 50 words)
+
+Node.js provides different stream types for handling data incrementally. Readable streams produce data, writable streams consume data, and duplex streams support both reading and writing independently. Transform streams are specialized duplex streams that modify data during transmission. These streams enable efficient file processing, network communication, compression, and memory management operations.
+
+### Readable
+```javascript
+const fs = require('node:fs');
+const readable = fs.createReadStream('file.txt');
+readable.on('data', chunk => console.log(chunk));
+readable.on('error', console.error);
+```
+
+### Writable
+```javascript
+const fs = require('node:fs');
+const writable = fs.createWriteStream('output.txt');
+writable.on('error', console.error);
+writable.end('Hello Node.js');
+```
+File content on success: Hello Node.js.
+
+### Duplex
+```javascript
+const net = require('node:net');
+const server = net.createServer(socket => {
+    socket.on('error', console.error);
+    socket.on('data', data => {
+        console.log('Received:', data.toString());
+    });
+    socket.write('Welcome!');
+});
+server.on('error', console.error);
+server.listen(3000);
+```
+
+| Stream | Read | Write | Example |
+|---|---|---|---|
+| Readable | Yes | No | createReadStream() |
+| Writable | No | Yes | createWriteStream() |
+| Duplex | Yes | Yes | TCP socket |
+| Transform | Yes | Yes | createGzip() |
+
+**Interview tip:** Transform output is derived from input, whereas duplex reading and writing can be independent. Every transform is duplex, not vice versa.
+
+---
+
+<a id="question-64"></a>
+
+## 64. How do you implement file upload in Node.js?
+
+### Interview answer (exactly 50 words)
+
+File uploads in Node.js are commonly implemented using middleware like Multer, which processes multipart/form-data requests. Uploaded files can be stored locally or in cloud storage services such as Amazon S3. Developers should validate file types, enforce size limits, handle errors, and use streaming for efficient processing of large uploaded files.
+
+### Install
+```bash
+npm install express multer
+```
+
+### Basic local upload
+```javascript
+const express = require('express');
+const multer = require('multer');
+const fs = require('node:fs');
+const app = express();
+fs.mkdirSync('uploads', { recursive: true });
+const upload = multer({
+    dest: 'uploads/',
+    limits: { fileSize: 5 * 1024 * 1024, files: 1, parts: 1 }
+});
+app.post('/upload', upload.single('file'), (req, res) => {
+    if (!req.file) {
+        return res.status(400).json({ message: 'File is required' });
+    }
+    res.status(201).json({
+        message: 'File uploaded successfully',
+        filename: req.file.filename
+    });
+});
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(413).json({ message: 'File exceeds 5 MB limit' });
+    }
+    if (err instanceof multer.MulterError) {
+        return res.status(400).json({ message: 'Invalid upload' });
+    }
+    res.status(500).json({ message: 'Upload failed' });
+});
+app.listen(3000);
+```
+Postman: POST /upload, Body → form-data, key file, type File.
+
+```text
+Client → Express → Multer → Storage
+```
+
+| Method | Purpose |
+|---|---|
+| upload.single() | One file |
+| upload.array() | Multiple files |
+| upload.fields() | Different file fields |
+| diskStorage() | Local disk |
+| memoryStorage() | Memory |
+
+This is a basic example. Add authentication, rate limiting, actual content validation, rejected-file cleanup and storage quotas before production.
+
+**Interview tip:** For a 5 GB video, use presigned S3 multipart upload URLs so the client uploads directly to cloud storage.
+
+---
+
+<a id="question-65"></a>
+
+## 65. What is the difference between Buffer and String?
+
+### Interview answer (exactly 50 words)
+
+A Buffer represents raw binary data as a fixed-length sequence of bytes, while a String represents textual data using Unicode characters. Buffers are mutable, whereas strings are immutable. Buffers are commonly used for file operations, networking, and binary processing, while strings are primarily used for text manipulation and human-readable information.
+
+### Buffer
+```javascript
+const buffer = Buffer.from('Hello');
+buffer[0] = 74;
+console.log(buffer.toString()); // Jello
+```
+
+### String
+```javascript
+let str = 'Hello';
+str[0] = 'J';
+console.log(str); // Hello in non-strict mode
+```
+Strict mode throws TypeError for the assignment.
+
+```text
+String: H  e  l  l  o
+Buffer: 48 65 6c 6c 6f (hexadecimal UTF-8 bytes)
+```
+
+| Feature | Buffer | String |
+|---|---|---|
+| Data | Binary | Text |
+| Mutability | Mutable | Immutable |
+| Length | Bytes | UTF-16 code units |
+| Use | Files, networking | Text, JSON |
+
+### Interview tip
+```javascript
+const str = '😀';
+console.log(str.length); // 2
+console.log(Buffer.from(str).length); // 4
+```
+String length measures UTF-16 code units; Buffer length measures bytes.
 
 ---
