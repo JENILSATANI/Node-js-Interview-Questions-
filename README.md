@@ -126,6 +126,12 @@ Interview preparation for backend developers with approximately four years of ex
 99. [How do you implement security headers?](#question-99)
 100. [How do you handle 404 and 500 errors in Express?](#question-100)
 
+101. [What are Node.js streams?](#question-101)
+102. [Difference between Readable and Writable streams.](#question-102)
+103. [How do you implement pipe and chain streams?](#question-103)
+104. [What is a Transform stream?](#question-104)
+105. [How do you handle backpressure in streams?](#question-105)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -5598,5 +5604,115 @@ app.use((err, req, res, next) => {
 ```
 
 **Interview tip:** GET /users returns 200, /missing returns 404, /error returns 500. Preserve recognized client error statuses in production. Unmatched routes do not automatically trigger error middleware.
+
+---
+
+<a id="question-101"></a>
+
+## 101. What are Node.js streams?
+
+### Interview answer (exactly 50 words)
+
+Streams in Node.js are abstractions for processing data incrementally rather than loading everything into memory. They handle continuous data flow efficiently through readable, writable, duplex, and transform interfaces. Streams are commonly used for file operations, network communication, compression, and large datasets, improving memory efficiency, scalability, and application performance under load.
+
+### Example
+
+```javascript
+const fs = require('node:fs');
+const stream = fs.createReadStream('data.txt', { encoding: 'utf8' });
+stream.on('data', console.log);
+stream.on('end', () => console.log('Reading completed'));
+stream.on('error', console.error);
+```
+
+**Interview tip:** Readable produces data, Writable consumes data, Duplex supports both, Transform modifies data. HTTP requests are readable and responses writable.
+
+---
+
+<a id="question-102"></a>
+
+## 102. Difference between Readable and Writable streams.
+
+### Interview answer (exactly 50 words)
+
+Readable streams provide data from sources such as files, sockets, or HTTP requests, while writable streams consume data and send it to destinations. Readable streams expose methods like read() and pipe(), whereas writable streams provide write() and end(). Both support event-driven processing and backpressure mechanisms for efficient asynchronous data transfer.
+
+### Example
+
+```javascript
+const fs = require('node:fs');
+const readable = fs.createReadStream('input.txt');
+readable.on('data', chunk => console.log(chunk.toString()));
+readable.on('error', console.error);
+const writable = fs.createWriteStream('output.txt');
+writable.on('error', console.error);
+writable.on('finish', () => console.log('Writing completed'));
+writable.write('Hello ');
+writable.end('Node.js');
+```
+
+**Interview tip:** Readable completion is end; writable completion is finish. Output file contains Hello Node.js.
+
+---
+
+<a id="question-103"></a>
+
+## 103. How do you implement pipe and chain streams?
+
+### Interview answer (exactly 50 words)
+
+Node.js connects readable streams to writable streams using pipe(), which automatically transfers data and manages backpressure. Multiple streams can be chained by connecting readable, transform, and writable streams sequentially. The pipeline() utility provides improved error propagation, cleanup, and completion handling, making it preferable for reliable stream processing in production applications.
+
+### Example
+
+```javascript
+const fs = require('node:fs');
+const zlib = require('node:zlib');
+const { pipeline } = require('node:stream/promises');
+pipeline(fs.createReadStream('input.txt'), zlib.createGzip(), fs.createWriteStream('input.txt.gz')).then(() => console.log('Compression completed')).catch(console.error);
+```
+
+**Interview tip:** pipe() handles backpressure but does not coordinate all errors. Prefer pipeline() for cleanup and completion.
+
+---
+
+<a id="question-104"></a>
+
+## 104. What is a Transform stream?
+
+### Interview answer (exactly 50 words)
+
+A Transform stream is a Duplex stream that modifies data while passing it from input to output. It implements transformation logic through the _transform() method or transform option. Common use cases include compression, encryption, data formatting, and parsing. Transform streams process data incrementally while maintaining automatic backpressure between connected streams.
+
+### Example
+
+```javascript
+const { Transform, Readable } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
+const upper = new Transform({ decodeStrings: false, transform(chunk, enc, cb) { cb(null, chunk.toString().toUpperCase()); } });
+pipeline(Readable.from(['hello ', 'node.js']), upper, process.stdout, { end: false }).catch(console.error);
+```
+
+**Interview tip:** Output: HELLO NODE.JS. Every Transform is Duplex. Use a decoder for arbitrary UTF-8 byte boundaries.
+
+---
+
+<a id="question-105"></a>
+
+## 105. How do you handle backpressure in streams?
+
+### Interview answer (exactly 50 words)
+
+Backpressure occurs when a readable stream produces data faster than a writable stream can consume it. Node.js manages this through internal buffering, highWaterMark thresholds, and drain events. Developers can pause writing when write() returns false and resume after drain, or use pipeline() to coordinate data flow and prevent excessive buffering.
+
+### Example
+
+```javascript
+const fs = require('node:fs');
+const { pipeline } = require('node:stream/promises');
+pipeline(fs.createReadStream('large.txt'), fs.createWriteStream('output.txt')).catch(console.error);
+```
+
+**Interview tip:** Manual handling: pause readable when write() returns false, resume on drain. highWaterMark is a threshold, not a hard memory limit.
 
 ---
