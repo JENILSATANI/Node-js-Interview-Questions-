@@ -90,6 +90,12 @@ Interview preparation for backend developers with approximately four years of ex
 69. [How do you read a JSON file asynchronously?](#question-69)
 70. [How do you use fs.promises API?](#question-70)
 
+71. [How do you create a basic HTTP server in Node.js?](#question-71)
+72. [What is the difference between HTTP and HTTPS servers?](#question-72)
+73. [How do you handle multiple requests in Node.js?](#question-73)
+74. [How does Node.js handle keep-alive connections?](#question-74)
+75. [What are HTTP/2 features supported by Node.js?](#question-75)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -4659,5 +4665,258 @@ async function readFiles() {
 readFiles().catch(console.error);
 ```
 **Interview tip:** await pauses the async function, not the event loop. Avoid uncoordinated concurrent writes to the same file.
+
+---
+
+<a id="question-71"></a>
+
+## 71. How do you create a basic HTTP server in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Node.js provides the built-in http module to create HTTP servers without external frameworks. The createServer() method accepts a callback that handles incoming requests and sends responses. The listen() method starts the server on a specified port. Developers can implement routing, status codes, headers, and response handling using this native module.
+
+### Basic server
+```javascript
+const http = require('node:http');
+const server = http.createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end('Hello Node.js');
+});
+server.on('error', console.error);
+server.listen(3000, () => console.log('Server running on port 3000'));
+```
+Run node server.js and visit http://localhost:3000. Response: Hello Node.js.
+
+### Basic routing
+```javascript
+const http = require('node:http');
+const server = http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    if (req.method === 'GET' && req.url === '/users') {
+        res.statusCode = 200;
+        return res.end(JSON.stringify({ name: 'Jenil', role: 'Backend Developer' }));
+    }
+    res.statusCode = 404;
+    res.end(JSON.stringify({ message: 'Route not found' }));
+});
+server.on('error', console.error);
+server.listen(3000);
+```
+Run independently. GET /users returns 200; GET /products returns 404. Exact URL matching does not handle query strings.
+
+| API | Purpose |
+|---|---|
+| createServer() | Create server |
+| listen() | Start listening |
+| req.method / req.url | Request information |
+| res.setHeader() | Set header |
+| res.write() | Write response data |
+| res.end() | Complete response |
+
+Express adds routing, middleware and body parsing.
+
+**Interview tip:** req is readable; res is writable. res.write() sends data without ending the response; res.end() completes it.
+
+---
+
+<a id="question-72"></a>
+
+## 72. What is the difference between HTTP and HTTPS servers?
+
+### Interview answer (exactly 50 words)
+
+HTTP servers transmit data without encryption, whereas HTTPS servers use TLS to encrypt communication between clients and servers. HTTPS provides confidentiality, data integrity, and server authentication through digital certificates. Node.js offers built-in http and https modules for creating respective servers. HTTPS is preferred for production applications to protect sensitive information.
+
+### HTTP
+```javascript
+const http = require('node:http');
+http.createServer((req, res) => {
+    res.end('HTTP Server');
+}).listen(3000);
+```
+### HTTPS
+```javascript
+const https = require('node:https');
+const fs = require('node:fs');
+const options = {
+    key: fs.readFileSync('private-key.pem'),
+    cert: fs.readFileSync('certificate.pem')
+};
+https.createServer(options, (req, res) => {
+    res.end('HTTPS Server');
+}).listen(3443);
+```
+Requires existing key and certificate trusted by the client and matching the hostname.
+
+| Feature | HTTP | HTTPS |
+|---|---|---|
+| Default port | 80 | 443 |
+| Encryption | No | TLS |
+| Integrity protection | No | Yes |
+| Server authentication | No | Certificate validation |
+| Module | node:http | node:https |
+
+```text
+Client --HTTPS--> Reverse proxy --HTTP--> Node.js
+```
+Internal HTTP assumes a trusted private network; upstream TLS is also possible.
+
+**Interview tip:** A reverse proxy such as Nginx can terminate TLS, so Node.js need not implement HTTPS directly. SSL is obsolete; use TLS.
+
+---
+
+<a id="question-73"></a>
+
+## 73. How do you handle multiple requests in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Node.js handles concurrent requests using its event-driven architecture, non-blocking I/O, and event loop. Incoming requests initiate asynchronous operations without blocking subsequent requests. The operating system and libuv thread pool handle supported I/O tasks, while callbacks execute upon completion. This architecture enables efficient concurrency and scalability using a single JavaScript thread.
+
+### Example
+```javascript
+const http = require('node:http');
+const server = http.createServer((req, res) => {
+    console.log('Request received:', req.url);
+    setTimeout(() => {
+        res.end('Response for ' + req.url);
+    }, 3000);
+});
+server.listen(3000);
+```
+```bash
+curl localhost:3000/user1 &
+curl localhost:3000/user2 &
+curl localhost:3000/user3 &
+wait
+```
+Three concurrent requests complete in approximately three seconds, assuming negligible overhead. Order is not guaranteed.
+
+```text
+Requests → Event loop → Async I/O → Event loop → Responses
+```
+
+| Component | Role |
+|---|---|
+| V8 | Execute JavaScript |
+| Event loop | Coordinate callbacks |
+| libuv | Async I/O infrastructure |
+| Thread pool | Filesystem and certain crypto tasks |
+| OS | Network I/O notifications |
+| Worker threads | Parallel CPU-intensive JavaScript |
+
+Use asynchronous queries, connection pooling, caching, bounded concurrency and load balancing.
+
+**Interview tip:** 1,000 requests do not require 1,000 JavaScript threads. Synchronous CPU-heavy work can still block other requests.
+
+---
+
+<a id="question-74"></a>
+
+## 74. How does Node.js handle keep-alive connections?
+
+### Interview answer (exactly 50 words)
+
+Node.js supports HTTP keep-alive connections, allowing multiple requests and responses over the same TCP connection. This reduces connection establishment overhead, improves response times, and optimizes resource utilization. Developers can configure server keepAliveTimeout and use HTTP agents with keepAlive enabled to manage persistent connections efficiently between clients and servers across requests.
+
+### Server
+```javascript
+const http = require('node:http');
+const server = http.createServer((req, res) => {
+    res.end('Hello Node.js');
+});
+server.keepAliveTimeout = 10000;
+server.headersTimeout = 15000;
+server.listen(3000);
+```
+### Client
+```javascript
+const http = require('node:http');
+const agent = new http.Agent({
+    keepAlive: true,
+    maxSockets: 10,
+    maxFreeSockets: 5
+});
+function makeRequest() {
+    return new Promise((resolve, reject) => {
+        http.get('http://localhost:3000', { agent }, res => {
+            res.on('error', reject);
+            res.on('end', resolve);
+            res.resume();
+        }).on('error', reject);
+    });
+}
+async function main() {
+    try {
+        await makeRequest();
+        await makeRequest();
+        await makeRequest();
+    } finally {
+        agent.destroy();
+    }
+}
+main().catch(console.error);
+```
+Run the server and client separately. Sequential requests can reuse a connection if it remains open.
+
+| Option | Purpose |
+|---|---|
+| keepAlive | Reuse idle sockets |
+| keepAliveTimeout | Server idle timeout after response |
+| headersTimeout | Limit header reception time |
+| maxSockets | Maximum sockets per origin |
+| maxFreeSockets | Maximum idle sockets per origin |
+
+**Interview tip:** HTTP/1.1 defaults to persistent connections; Node.js global HTTP agent enables keep-alive since v19. HTTP connection reuse differs from TCP keepalive probes.
+
+---
+
+<a id="question-75"></a>
+
+## 75. What are HTTP/2 features supported by Node.js?
+
+### Interview answer (exactly 50 words)
+
+Node.js supports HTTP/2 through its built-in http2 module, providing multiplexing, header compression, binary framing, server push, and stream-level flow control. These features allow multiple concurrent requests over a single connection, reduce network overhead, and improve performance. Node.js supports both encrypted HTTP/2 connections using TLS and unencrypted connections for compatible clients.
+
+### Features
+| Feature | Purpose |
+|---|---|
+| Multiplexing | Concurrent streams over one connection |
+| HPACK | Header compression |
+| Binary framing | Binary protocol frames |
+| Server push | Server-initiated streams |
+| Flow control | Stream and connection data limits |
+| TLS | Encrypted communication |
+
+### Secure HTTP/2 server
+```javascript
+const http2 = require('node:http2');
+const fs = require('node:fs');
+const server = http2.createSecureServer({
+    key: fs.readFileSync('private-key.pem'),
+    cert: fs.readFileSync('certificate.pem'),
+    allowHTTP1: true
+});
+server.on('request', (req, res) => {
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end('Hello HTTP/2');
+});
+server.on('error', console.error);
+server.listen(3443, () => console.log('Server running on port 3443'));
+```
+Visit https://localhost:3443. Response: Hello HTTP/2. Requires a trusted matching certificate and private key. allowHTTP1 permits HTTP/1.1 fallback.
+
+| Feature | HTTP/1.1 | HTTP/2 |
+|---|---|---|
+| Framing | Text-based | Binary |
+| Multiplexing | No | Yes |
+| HPACK | No | Yes |
+| Server push | No | Protocol support |
+
+Major browsers have removed or disabled server push; do not rely on it for modern websites. Cleartext HTTP/2 is supported through http2.createServer() for compatible clients.
+
+**Interview tip:** HTTP/2 reduces HTTP-level head-of-line blocking but TCP packet loss can still block streams. HTTP/3 uses QUIC over UDP with independent streams.
 
 ---
