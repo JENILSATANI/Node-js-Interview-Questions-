@@ -138,6 +138,12 @@ Interview preparation for backend developers with approximately four years of ex
 109. [How do you implement streaming file uploads?](#question-109)
 110. [How do you stream data from a database to HTTP response?](#question-110)
 
+111. [What are the advantages of using streams over buffers?](#question-111)
+112. [How do you implement real-time streaming APIs?](#question-112)
+113. [How do you handle errors in streams?](#question-113)
+114. [How do you pause and resume a stream?](#question-114)
+115. [How do you convert a stream to a Promise?](#question-115)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -5861,5 +5867,127 @@ app.get('/users/export', async (req, res, next) => {
 ```
 
 **Interview tip:** Requires existing Mongoose model and Express app. Apply authorization and tenant filters before exporting.
+
+---
+
+<a id="question-111"></a>
+
+## 111. What are the advantages of using streams over buffers?
+
+### Interview answer (exactly 50 words)
+
+Streams offer advantages over buffering entire datasets by processing data incrementally, reducing peak memory consumption, and enabling earlier output delivery. They support backpressure, composability, and asynchronous processing, making them suitable for large files, network communication, and database exports. These characteristics improve resource utilization and scalability when handling multiple concurrent requests.
+
+### Example
+
+```javascript
+const fs = require('node:fs');
+const { pipeline } = require('node:stream/promises');
+pipeline(fs.createReadStream('large.txt'), fs.createWriteStream('copy.txt')).catch(console.error);
+```
+
+**Interview tip:** Streams reduce peak memory and enable earlier output; not necessarily faster for small files.
+
+---
+
+<a id="question-112"></a>
+
+## 112. How do you implement real-time streaming APIs?
+
+### Interview answer (exactly 50 words)
+
+Real-time streaming APIs continuously deliver updates without requiring repeated client polling. Node.js implements them using Server-Sent Events, WebSockets, or streaming HTTP responses. Server-Sent Events support unidirectional updates, while WebSockets enable bidirectional communication. Proper connection management, heartbeats, backpressure handling, and cleanup help maintain reliable streaming connections for scalable real-time application architectures.
+
+### Example
+
+```javascript
+app.get('/events', (req, res) => {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+    const timer = setInterval(() => {
+        if (res.destroyed || res.writableEnded) return clearInterval(timer);
+        if (!res.writableNeedDrain) res.write('data: ' + JSON.stringify({ time: new Date().toISOString() }) + '\n\n');
+    }, 1000);
+    res.on('close', () => clearInterval(timer));
+    res.on('error', () => { clearInterval(timer); res.destroy(); });
+});
+```
+
+**Interview tip:** Browser: new EventSource('/events'). Disable proxy buffering. This example skips updates under backpressure.
+
+---
+
+<a id="question-113"></a>
+
+## 113. How do you handle errors in streams?
+
+### Interview answer (exactly 50 words)
+
+Node.js streams emit error events when operations fail, such as missing files, network interruptions, or invalid transformations. Developers handle these events using error listeners or the pipeline() utility, which propagates failures and destroys connected streams. Cleanup, rejection handling, and resource management prevent unhandled exceptions, memory leaks, and incomplete stream operations.
+
+### Example
+
+```javascript
+const fs = require('node:fs');
+const { pipeline } = require('node:stream/promises');
+async function copy() {
+    try { await pipeline(fs.createReadStream('input.txt'), fs.createWriteStream('output.txt')); }
+    catch (err) { console.error('Stream failed:', err.message); }
+}
+copy();
+```
+
+**Interview tip:** Failed pipelines can leave partial files. Clean up or use temporary files. Creation-time try/catch alone cannot catch asynchronous errors.
+
+---
+
+<a id="question-114"></a>
+
+## 114. How do you pause and resume a stream?
+
+### Interview answer (exactly 50 words)
+
+Readable streams in Node.js can switch between flowing and paused modes using pause() and resume(). The pause() method temporarily stops data event emission, while resume() restarts consumption. These methods help coordinate processing speeds and manage backpressure manually. Writable streams instead signal available capacity through write() return values and drain events.
+
+### Example
+
+```javascript
+const fs = require('node:fs');
+const stream = fs.createReadStream('input.txt', { highWaterMark: 4 });
+stream.on('data', chunk => { console.log(chunk.toString()); stream.pause(); setTimeout(() => stream.resume(), 1000); });
+stream.on('end', () => console.log('Reading completed'));
+stream.on('error', console.error);
+```
+
+**Interview tip:** Pause stops flowing data events, not necessarily underlying source activity.
+
+---
+
+<a id="question-115"></a>
+
+## 115. How do you convert a stream to a Promise?
+
+### Interview answer (exactly 50 words)
+
+Node.js converts stream completion into Promises using utilities from the stream/promises module, including pipeline() and finished(). The pipeline() function resolves after successful data transfer and rejects on stream failures. Developers can also use asynchronous iteration to consume readable streams, simplifying asynchronous control flow, error handling, and integration with async/await syntax.
+
+### Example
+
+```javascript
+const fs = require('node:fs');
+const { finished } = require('node:stream/promises');
+async function main() {
+    const stream = fs.createWriteStream('output.txt');
+    const completion = finished(stream, { cleanup: true });
+    stream.end('Hello Node.js');
+    await completion;
+    console.log('Writing completed');
+}
+main().catch(console.error);
+```
+
+**Interview tip:** pipeline transfers data; finished observes completion. stream/consumers text and buffer collect entire contents.
 
 ---
