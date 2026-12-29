@@ -180,6 +180,12 @@ Interview preparation for backend developers with approximately four years of ex
 144. [How do you write unit tests for Node.js apps?](#question-144)
 145. [What are Mocha/Chai/Jest, and how do you use them with Node.js?](#question-145)
 
+146. [How do you mock modules in Node.js tests?](#question-146)
+147. [How do you test asynchronous functions?](#question-147)
+148. [How do you write integration tests for Express endpoints?](#question-148)
+149. [How do you capture unhandled exceptions during tests?](#question-149)
+150. [How do you implement continuous integration for Node.js apps?](#question-150)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -6668,5 +6674,143 @@ test('multiplies numbers', () => expect(5 * 4).toBe(20));
 ```
 
 **Interview tip:** Run npx jest. Mocha runs tests, Chai supplies assertions, Jest integrates both plus mocking and coverage.
+
+---
+
+<a id="question-146"></a>
+
+## 146. How do you mock modules in Node.js tests?
+
+### Interview answer (exactly 50 words)
+
+Mocking replaces real modules or dependencies with controlled implementations during testing. Node.js developers use Jest mocks, Sinon, or built-in mocking utilities to simulate databases, APIs, and services. Mocking isolates business logic, avoids network calls, enables predictable responses, and allows developers to verify dependency interactions and failure scenarios without external infrastructure.
+
+### Example
+
+```javascript
+jest.mock('./userModel', () => ({ findById: jest.fn() }));
+const User = require('./userModel');
+const { getUser } = require('./userService');
+afterEach(() => jest.resetAllMocks());
+test('returns user', async () => {
+    User.findById.mockResolvedValue({ id: 1, name: 'Jenil' });
+    expect(await getUser(1)).toEqual({ id: 1, name: 'Jenil' });
+    expect(User.findById).toHaveBeenCalledWith(1);
+});
+```
+
+**Interview tip:** Assumes CommonJS userService exports getUser(id) delegating to userModel.findById(id). Mock external dependencies, not the logic under test.
+
+---
+
+<a id="question-147"></a>
+
+## 147. How do you test asynchronous functions?
+
+### Interview answer (exactly 50 words)
+
+Asynchronous functions are tested by awaiting their results, returning Promises, or using callback completion mechanisms supported by testing frameworks. Developers verify successful responses and rejected Promises using appropriate assertions. Mocking external dependencies and controlling asynchronous behavior ensure tests complete reliably, avoid race conditions, and correctly detect failures in asynchronous logic.
+
+### Example
+
+```javascript
+async function getUser(id) {
+    if (!id) throw new Error('Invalid user ID');
+    return { id, name: 'Jenil' };
+}
+test('success', async () => expect(await getUser(1)).toEqual({ id: 1, name: 'Jenil' }));
+test('failure', async () => { await expect(getUser(null)).rejects.toThrow('Invalid user ID'); });
+```
+
+**Interview tip:** Await or return every asynchronous assertion.
+
+---
+
+<a id="question-148"></a>
+
+## 148. How do you write integration tests for Express endpoints?
+
+### Interview answer (exactly 50 words)
+
+Integration testing verifies interactions between application components, including Express routes, middleware, services, and databases. Developers commonly use Supertest with Jest or Node.js testing frameworks to simulate HTTP requests and assert responses. Integration tests validate status codes, response bodies, authentication, validation, and application behavior across connected components under application execution conditions.
+
+### Example
+
+```javascript
+const express = require('express');
+const request = require('supertest');
+const app = express();
+app.get('/users', (req, res) => res.json([{ id: 1 }]));
+test('GET /users', async () => {
+    const res = await request(app).get('/users').expect(200);
+    expect(res.body).toEqual([{ id: 1 }]);
+});
+```
+
+**Interview tip:** Install express, supertest and jest. Export app separately from listen; use an isolated test database for real database integration.
+
+---
+
+<a id="question-149"></a>
+
+## 149. How do you capture unhandled exceptions during tests?
+
+### Interview answer (exactly 50 words)
+
+Unhandled exceptions and Promise rejections during tests should be detected as test failures rather than silently ignored. Node.js testing frameworks capture many asynchronous errors when tests await operations. Developers use rejection assertions, exception assertions, and isolated child processes to verify unexpected failures while preventing global error handlers from masking defects.
+
+### Example
+
+```javascript
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { spawnSync } = require('node:child_process');
+test('uncaught exception exits', () => {
+    const result = spawnSync(process.execPath, ['-e', 'throw new Error("Unexpected failure")'], { encoding: 'utf8', timeout: 5000 });
+    assert.ifError(result.error);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Unexpected failure/);
+});
+```
+
+**Interview tip:** Use toThrow for synchronous errors and rejects.toThrow for awaited rejections. Test fatal process behavior in isolation.
+
+---
+
+<a id="question-150"></a>
+
+## 150. How do you implement continuous integration for Node.js apps?
+
+### Interview answer (exactly 50 words)
+
+Continuous integration automatically validates code changes by running builds, linting, tests, and other quality checks whenever developers push commits or create pull requests. Node.js applications use platforms such as GitHub Actions, GitLab CI, or Jenkins. Automated pipelines detect regressions early, enforce consistent development standards, and improve code reliability before deployment.
+
+### Example
+
+```yaml
+name: Node.js CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint --if-present
+      - run: npm test
+      - run: npm run build --if-present
+```
+
+**Interview tip:** Example .github/workflows/ci.yml; requires package-lock.json and test script. Configure required checks. This is documentation, not an activated workflow.
 
 ---
