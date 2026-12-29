@@ -156,6 +156,12 @@ Interview preparation for backend developers with approximately four years of ex
 124. [How do you validate user input securely?](#question-124)
 125. [How do you sanitize data before database insertion?](#question-125)
 
+126. [How do you scale Node.js applications horizontally?](#question-126)
+127. [How do you handle clustering in Node.js?](#question-127)
+128. [What is the cluster module?](#question-128)
+129. [How do you handle CPU-bound tasks in Node.js?](#question-129)
+130. [Difference between child_process and worker_threads.](#question-130)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -6215,5 +6221,112 @@ app.post('/users', async (req, res, next) => {
 ```
 
 **Interview tip:** Assumes MySQL pool and JSON middleware. Preserve legitimate punctuation and passwords. Validate MongoDB scalar query values; use context-aware output encoding for XSS.
+
+---
+
+<a id="question-126"></a>
+
+## 126. How do you scale Node.js applications horizontally?
+
+### Interview answer (exactly 50 words)
+
+Horizontal scaling involves running multiple Node.js application instances across processes, containers, or servers to distribute incoming traffic. Load balancers route requests among healthy instances, while shared databases, Redis caches, and session stores maintain consistent application state. Stateless architecture enables independent scaling, improves availability, and increases application capacity under growing workloads.
+
+### Example
+
+```bash
+pm2 start app.js -i max
+```
+
+**Interview tip:** PM2 scales locally; use container replicas or servers behind a load balancer for multiple hosts. Share session state.
+
+---
+
+<a id="question-127"></a>
+
+## 127. How do you handle clustering in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Clustering allows Node.js applications to utilize multiple CPU cores by creating independent worker processes that share a server port. The primary process manages workers and distributes connections. Developers can restart failed workers, monitor process health, and implement graceful shutdown to improve application availability, resource utilization, and concurrent request handling capacity.
+
+### Example
+
+```bash
+pm2 start app.js -i 4
+pm2 monit
+pm2 reload app
+```
+
+**Interview tip:** Each worker has independent memory and an event loop.
+
+---
+
+<a id="question-128"></a>
+
+## 128. What is the cluster module?
+
+### Interview answer (exactly 50 words)
+
+The cluster module is a built-in Node.js module that creates multiple worker processes using child processes. Workers can share server ports while maintaining memory spaces and event loops. The primary process manages worker lifecycle and connection distribution, allowing applications to utilize multiple CPU cores and improve concurrent network request throughput.
+
+### Example
+
+```javascript
+const cluster = require('node:cluster');
+const http = require('node:http');
+const os = require('node:os');
+if (cluster.isPrimary) {
+    for (let i = 0; i < os.availableParallelism(); i++) cluster.fork();
+    cluster.on('exit', worker => console.log(worker.process.pid, 'exited'));
+} else {
+    http.createServer((req, res) => res.end(String(process.pid))).listen(3000);
+}
+```
+
+**Interview tip:** Use IPC or external storage for shared state. Production restart policies need crash-loop protection.
+
+---
+
+<a id="question-129"></a>
+
+## 129. How do you handle CPU-bound tasks in Node.js?
+
+### Interview answer (exactly 50 words)
+
+CPU-bound tasks perform intensive computations that can block the Node.js event loop and delay requests. Developers handle these workloads using worker threads, child processes, background job queues, or dedicated services. Offloading computation preserves event loop responsiveness, enables parallel execution, and improves application performance when processing expensive operations alongside network requests.
+
+### Example
+
+```javascript
+const { Worker } = require('node:worker_threads');
+const worker = new Worker(`const { parentPort } = require('node:worker_threads'); let sum = 0; for (let i = 1; i <= 1000000; i++) sum += i; parentPort.postMessage(sum);`, { eval: true });
+worker.on('message', console.log);
+worker.on('error', console.error);
+```
+
+**Interview tip:** Output: 500000500000. Inline worker source is fixed, never user input. Use bounded worker pools in production.
+
+---
+
+<a id="question-130"></a>
+
+## 130. Difference between child_process and worker_threads.
+
+### Interview answer (exactly 50 words)
+
+The child_process module creates separate operating system processes with memory, while worker_threads creates threads within the same process using separate JavaScript execution environments. Child processes provide stronger isolation and execute external programs. Worker threads support shared memory and efficient communication, making them suitable for parallel CPU-intensive JavaScript workloads in applications.
+
+### Example
+
+```javascript
+const { execFile } = require('node:child_process');
+execFile(process.execPath, ['--version'], (err, stdout) => {
+    if (err) return console.error(err);
+    console.log(stdout.trim());
+});
+```
+
+**Interview tip:** Use worker_threads for parallel JavaScript computation, child_process for external programs or process isolation. Avoid shell concatenation.
 
 ---
