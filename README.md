@@ -96,6 +96,12 @@ Interview preparation for backend developers with approximately four years of ex
 74. [How does Node.js handle keep-alive connections?](#question-74)
 75. [What are HTTP/2 features supported by Node.js?](#question-75)
 
+76. [How do you send a file as a response to a client?](#question-76)
+77. [How do you implement routing without a framework?](#question-77)
+78. [How do you parse request body manually in Node.js?](#question-78)
+79. [How do you handle query parameters and URL params?](#question-79)
+80. [How do you implement CORS in Node.js?](#question-80)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -4918,5 +4924,154 @@ Visit https://localhost:3443. Response: Hello HTTP/2. Requires a trusted matchin
 Major browsers have removed or disabled server push; do not rely on it for modern websites. Cleartext HTTP/2 is supported through http2.createServer() for compatible clients.
 
 **Interview tip:** HTTP/2 reduces HTTP-level head-of-line blocking but TCP packet loss can still block streams. HTTP/3 uses QUIC over UDP with independent streams.
+
+---
+
+<a id="question-76"></a>
+
+## 76. How do you send a file as a response to a client?
+
+### Interview answer (exactly 50 words)
+
+Node.js allows developers to send files to clients using filesystem streams and HTTP responses. The createReadStream() method reads files in chunks, while pipe() transfers data efficiently to the response. Express.js simplifies file delivery using sendFile() and download() methods. Proper headers and error handling ensure file transmission without excessive memory consumption.
+
+### Express
+```javascript
+const express = require('express');
+const path = require('node:path');
+const app = express();
+app.get('/file', (req, res) => res.sendFile(path.join(__dirname, 'report.pdf')));
+app.get('/download', (req, res) => res.download(path.join(__dirname, 'report.pdf')));
+app.listen(3000);
+```
+Requires Express and an existing PDF. sendFile serves the file; download requests an attachment. Native Node.js can stream with createReadStream and pipeline. Handle open errors before headers and terminate failed streams. Validate dynamic paths and authorization.
+
+---
+
+<a id="question-77"></a>
+
+## 77. How do you implement routing without a framework?
+
+### Interview answer (exactly 50 words)
+
+Node.js allows developers to implement routing manually using the built-in HTTP module by inspecting request methods and URL paths. Conditional statements or route maps determine which handler executes for each request. Developers can use the URL API to parse paths and query parameters while returning appropriate responses and status codes.
+
+### Route map
+```javascript
+const http = require('node:http');
+const routes = new Map([
+    ['GET /users', (req, res) => res.end('Get all users')]
+]);
+http.createServer((req, res) => {
+    const { pathname } = new URL(req.url, 'http://localhost');
+    const handler = routes.get(req.method + ' ' + pathname);
+    if (handler) return handler(req, res);
+    res.statusCode = 404;
+    res.end('Route not found');
+}).listen(3000);
+```
+GET /users returns 200; unknown routes return 404. pathname excludes query strings. Dynamic parameters and 405 handling require additional logic.
+
+---
+
+<a id="question-78"></a>
+
+## 78. How do you parse request body manually in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Node.js represents incoming HTTP requests as readable streams. Developers parse request bodies by collecting chunks through the data event and processing content after the end event. JSON.parse() converts JSON payloads into JavaScript values. Proper error handling, content type validation, and request size limits prevent malformed input and excessive memory usage.
+
+### JSON parser
+```javascript
+const http = require('node:http');
+http.createServer((req, res) => {
+    res.setHeader('Content-Type', 'application/json');
+    if (req.method !== 'POST') {
+        res.statusCode = 405;
+        res.setHeader('Allow', 'POST');
+        return res.end('{"error":"Method not allowed"}');
+    }
+    if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+        res.statusCode = 415;
+        return res.end('{"error":"Unsupported media type"}');
+    }
+    const chunks = [];
+    let size = 0;
+    let rejected = false;
+    req.on('data', chunk => {
+        if (rejected) return;
+        size += chunk.length;
+        if (size > 1024 * 1024) {
+            rejected = true;
+            chunks.length = 0;
+            res.statusCode = 413;
+            res.setHeader('Connection', 'close');
+            return res.end('{"error":"Payload too large"}');
+        }
+        chunks.push(chunk);
+    });
+    req.on('end', () => {
+        if (rejected) return;
+        try {
+            const data = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+            res.end(JSON.stringify({ message: 'Data received', data }));
+        } catch {
+            res.statusCode = 400;
+            res.end('{"error":"Invalid JSON"}');
+        }
+    });
+    req.on('error', () => res.destroy());
+}).listen(3000);
+```
+POST valid JSON returns 200; malformed JSON returns 400. Express provides express.json({ limit: '1mb' }). Validate parsed data against a schema.
+
+---
+
+<a id="question-79"></a>
+
+## 79. How do you handle query parameters and URL params?
+
+### Interview answer (exactly 50 words)
+
+Node.js handles query parameters using the URL API and its searchParams property, while route parameters require manual path extraction or routing logic. Express.js simplifies access through req.query and req.params. Query parameters support filtering, sorting, and pagination, whereas route parameters identify specific resources, such as users, products, or orders within applications.
+
+### Example
+```javascript
+const url = new URL('/users/101?page=1&limit=10', 'http://localhost');
+console.log(url.pathname.match(/^\/users\/(\d+)$/)?.[1]);
+console.log(url.searchParams.get('page'));
+console.log(url.searchParams.get('limit'));
+```
+Output: 101, 1, 10 (strings).
+```javascript
+app.get('/users/:id', (req, res) => {
+    res.json({ id: req.params.id, page: req.query.page, limit: req.query.limit });
+});
+```
+Validate parameter types before database queries.
+
+---
+
+<a id="question-80"></a>
+
+## 80. How do you implement CORS in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Cross-Origin Resource Sharing allows servers to specify which origins can access their resources through browsers. Node.js implements CORS by setting appropriate HTTP response headers and handling preflight OPTIONS requests. Express.js simplifies configuration using cors middleware, allowing developers to control permitted origins, methods, headers, and credentials for secure cross-origin browser communication.
+
+### Express
+Install cors with npm install cors.
+```javascript
+const cors = require('cors');
+app.use(cors({
+    origin: 'http://localhost:5173',
+    methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true
+}));
+```
+Native Node.js sets Access-Control-Allow-Origin, Access-Control-Allow-Methods, Access-Control-Allow-Headers and Vary: Origin, and handles OPTIONS preflight. Credentialed requests cannot use wildcard allowed origins. CORS is not authentication or authorization.
 
 ---
