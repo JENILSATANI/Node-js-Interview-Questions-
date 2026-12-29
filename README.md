@@ -66,6 +66,12 @@ Interview preparation for backend developers with approximately four years of ex
 49. [How do you remove a listener from an EventEmitter?](#question-49)
 50. [How do you promisify a callback-based function?](#question-50)
 
+51. [What is the difference between fs.readFileSync and fs.readFile?](#question-51)
+52. [What is the difference between synchronous and asynchronous fs operations?](#question-52)
+53. [How do you handle unhandled promise rejections?](#question-53)
+54. [How do you implement graceful shutdown with async tasks?](#question-54)
+55. [How does Node.js handle long-running CPU-bound operations?](#question-55)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -3538,5 +3544,327 @@ readFile('file.txt', 'utf8')
 Prefer node:fs/promises when available.
 
 **Interview tip:** promisify expects a final error-first callback argument by default: callback(error, result). For nonstandard callbacks, use a custom Promise wrapper or util.promisify.custom.
+
+---
+
+<a id="question-51"></a>
+
+## 51. What is the difference between fs.readFileSync and fs.readFile?
+
+### Interview answer (exactly 50 words)
+
+The fs.readFileSync() method reads files synchronously, blocking the main JavaScript thread until completion. The fs.readFile() method reads files asynchronously, allowing other operations to continue while reading occurs. Synchronous reading is suitable for startup configurations or scripts, whereas asynchronous reading is preferred for production servers to improve responsiveness and request concurrency.
+
+### Synchronous reading
+
+```javascript
+const fs = require('node:fs');
+console.log('Start');
+const data = fs.readFileSync('file.txt', 'utf8');
+console.log(data);
+console.log('End');
+```
+
+### Asynchronous reading
+
+```javascript
+const fs = require('node:fs');
+console.log('Start');
+fs.readFile('file.txt', 'utf8', (err, data) => {
+    if (err) return console.error(err);
+    console.log(data);
+});
+console.log('End');
+```
+
+Assuming file.txt contains Hello World:
+
+```text
+Synchronous       Asynchronous
+Start             Start
+Hello World       End
+End               Hello World
+```
+
+| Feature | readFileSync() | readFile() |
+|---|---|---|
+| Blocking | Yes | No |
+| Result | Direct return | Callback |
+| Errors | try/catch | Error-first callback |
+| Use case | Startup scripts | Production APIs |
+
+### Promise-based alternative
+
+```javascript
+const { readFile } = require('node:fs/promises');
+async function main() {
+    console.log(await readFile('file.txt', 'utf8'));
+}
+main().catch(console.error);
+```
+
+**Interview tip:** Both read methods load the entire file into memory. Prefer createReadStream() for large files.
+
+---
+
+<a id="question-52"></a>
+
+## 52. What is the difference between synchronous and asynchronous fs operations?
+
+### Interview answer (exactly 50 words)
+
+Synchronous filesystem operations block the main JavaScript thread until the operation completes, whereas asynchronous operations allow other tasks to execute concurrently. Node.js provides synchronous, callback-based, and Promise-based filesystem APIs. Asynchronous operations generally use the libuv thread pool, making them suitable for scalable applications that handle multiple concurrent requests without blocking.
+
+### Synchronous example
+
+```javascript
+const fs = require('node:fs');
+console.log('Start');
+fs.writeFileSync('file.txt', 'Hello World');
+console.log('File written');
+console.log('End');
+```
+
+### Asynchronous example
+
+```javascript
+const fs = require('node:fs');
+console.log('Start');
+fs.writeFile('file.txt', 'Hello World', err => {
+    if (err) return console.error(err);
+    console.log('File written');
+});
+console.log('End');
+```
+
+**Expected output on success:**
+
+```text
+Synchronous       Asynchronous
+Start             Start
+File written      End
+End               File written
+```
+
+| Operation | Synchronous | Asynchronous |
+|---|---|---|
+| Read | readFileSync() | readFile() |
+| Write | writeFileSync() | writeFile() |
+| Delete | unlinkSync() | unlink() |
+| Directory | mkdirSync() | mkdir() |
+| Rename | renameSync() | rename() |
+| Metadata | statSync() | stat() |
+
+### Promise-based example
+
+```javascript
+const fs = require('node:fs/promises');
+async function main() {
+    await fs.writeFile('file.txt', 'Hello World');
+    console.log('File written');
+}
+main().catch(console.error);
+```
+
+**Interview tip:** await suspends the current async function, not the main thread.
+
+---
+
+<a id="question-53"></a>
+
+## 53. How do you handle unhandled promise rejections?
+
+### Interview answer (exactly 50 words)
+
+An unhandled promise rejection occurs when a Promise rejects without an attached rejection handler. Node.js provides the unhandledRejection process event to detect such failures globally. Developers should handle rejections using catch() or try/catch with async/await, log unexpected errors, and perform graceful shutdown when necessary to maintain application stability and reliability.
+
+### Unhandled rejection
+
+```javascript
+Promise.reject(new Error('Database connection failed'));
+```
+
+Modern Node.js can terminate the process under its default rejection behavior.
+
+### Local handling
+
+```javascript
+Promise.reject(new Error('Database connection failed'))
+    .catch(error => console.error(error.message));
+```
+
+```javascript
+async function connectDatabase() {
+    try {
+        await Promise.reject(new Error('Connection failed'));
+    } catch (error) {
+        console.error(error.message);
+    }
+}
+connectDatabase();
+```
+
+### Global handling
+
+```javascript
+process.on('unhandledRejection', reason => {
+    console.error('Unhandled rejection:', reason);
+    process.exit(1);
+});
+```
+
+This is a simplified fatal-error example. Production applications should perform bounded graceful shutdown before exiting.
+
+```text
+Promise rejected
+    ├── Handler attached → Handle locally
+    └── No handler → Global rejection handling
+                         → Log / controlled shutdown
+```
+
+| Method | Purpose |
+|---|---|
+| catch() | Handles rejection |
+| try/catch | Handles awaited rejection |
+| unhandledRejection | Detects unhandled rejections |
+| uncaughtException | Detects uncaught exceptions |
+
+**Interview tip:** Global handlers are a last resort, not a replacement for local error handling.
+
+---
+
+<a id="question-54"></a>
+
+## 54. How do you implement graceful shutdown with async tasks?
+
+### Interview answer (exactly 50 words)
+
+Graceful shutdown ensures an application stops accepting new requests while allowing ongoing asynchronous tasks to complete. In Node.js, developers listen for SIGTERM and SIGINT signals, close HTTP servers, finish pending operations, disconnect databases, and release resources. A shutdown timeout prevents indefinite waiting, ensuring safe termination and minimizing potential data loss.
+
+### Shutdown flow
+
+```text
+SIGTERM / SIGINT
+    → Stop accepting new requests
+    → Finish pending tasks
+    → Close database and other resources
+    → Exit safely (timeout fallback)
+```
+
+### Practical example
+
+Assume server is a running HTTP server and db is a database connection with an asynchronous close method.
+
+```javascript
+let isShuttingDown = false;
+async function shutdown(signal) {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    console.log(`Received ${signal}`);
+
+    const timeout = setTimeout(() => {
+        console.error('Shutdown timed out');
+        process.exit(1);
+    }, 10000);
+    timeout.unref();
+
+    try {
+        await new Promise((resolve, reject) => {
+            server.close(err => {
+                if (err) return reject(err);
+                resolve();
+            });
+        });
+        await db.close();
+        console.log('Shutdown completed');
+        process.exitCode = 0;
+    } catch (error) {
+        console.error('Shutdown failed:', error);
+        process.exitCode = 1;
+    }
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+```
+
+**Expected output:** Received SIGTERM, then Shutdown completed.
+
+| Signal | Purpose |
+|---|---|
+| SIGINT | Ctrl+C |
+| SIGTERM | Termination request |
+| SIGKILL | Cannot be handled |
+
+Independent jobs, Redis connections and WebSockets require their own shutdown logic. Stop accepting new jobs and drain active work before closing dependencies.
+
+**Interview tip:** process.exit() terminates immediately; prefer process.exitCode after cleanup, with a forced timeout fallback.
+
+---
+
+<a id="question-55"></a>
+
+## 55. How does Node.js handle long-running CPU-bound operations?
+
+### Interview answer (exactly 50 words)
+
+Node.js executes JavaScript on a single main thread, so long-running CPU-bound operations can block the event loop and delay incoming requests. To handle computationally intensive tasks efficiently, developers can use worker threads, child processes, or external background workers. These approaches enable parallel processing while maintaining application responsiveness, scalability, and performance.
+
+### Blocking example
+
+```javascript
+console.log('Start');
+let sum = 0;
+for (let i = 0; i < 1e9; i++) {
+    sum += i % 10;
+}
+console.log(sum);
+console.log('End');
+```
+
+### Worker thread solution
+
+```text
+Incoming requests → Main thread
+                        ├── Handle other requests
+                        └── Worker thread → Heavy computation
+```
+
+**worker.js (CommonJS)**
+
+```javascript
+const { parentPort } = require('node:worker_threads');
+let sum = 0;
+for (let i = 0; i < 1e9; i++) {
+    sum += i % 10;
+}
+parentPort.postMessage(sum);
+```
+
+**main.js (CommonJS)**
+
+```javascript
+const { Worker } = require('node:worker_threads');
+const path = require('node:path');
+const worker = new Worker(path.join(__dirname, 'worker.js'));
+worker.on('message', result => console.log('Result:', result));
+worker.on('error', console.error);
+console.log('Main thread is free');
+```
+
+**Output:**
+
+```text
+Main thread is free
+Result: 4500000000
+```
+
+| Approach | Use case |
+|---|---|
+| Worker threads | Heavy JavaScript computation |
+| Child processes | Separate processes and external programs |
+| BullMQ workers | Background jobs with isolated CPU-heavy processing |
+| Cluster | Distributing HTTP traffic across processes |
+
+**Interview tip:** async/await does not offload CPU-bound JavaScript. Prefer a bounded worker pool for repeated computations.
 
 ---
