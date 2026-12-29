@@ -132,6 +132,12 @@ Interview preparation for backend developers with approximately four years of ex
 104. [What is a Transform stream?](#question-104)
 105. [How do you handle backpressure in streams?](#question-105)
 
+106. [Difference between buffer and stream.](#question-106)
+107. [How do you read a stream line by line?](#question-107)
+108. [How do you compress and decompress streams using zlib?](#question-108)
+109. [How do you implement streaming file uploads?](#question-109)
+110. [How do you stream data from a database to HTTP response?](#question-110)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -5714,5 +5720,146 @@ pipeline(fs.createReadStream('large.txt'), fs.createWriteStream('output.txt')).c
 ```
 
 **Interview tip:** Manual handling: pause readable when write() returns false, resume on drain. highWaterMark is a threshold, not a hard memory limit.
+
+---
+
+<a id="question-106"></a>
+
+## 106. Difference between buffer and stream.
+
+### Interview answer (exactly 50 words)
+
+A Buffer represents a fixed-length sequence of bytes stored in memory, whereas a stream processes data incrementally over time. Buffers are suitable for small binary payloads requiring immediate access, while streams handle large files and continuous data. Streams reduce peak memory consumption and support backpressure, improving scalability during concurrent operations.
+
+### Example
+
+```javascript
+const fs = require('node:fs');
+const data = fs.readFileSync('input.txt');
+console.log(data.toString());
+const stream = fs.createReadStream('input.txt');
+stream.on('data', chunk => console.log(chunk.toString()));
+stream.on('error', console.error);
+```
+
+**Interview tip:** Streams often use Buffers as chunks. Avoid synchronous file reads on request paths.
+
+---
+
+<a id="question-107"></a>
+
+## 107. How do you read a stream line by line?
+
+### Interview answer (exactly 50 words)
+
+Node.js provides the readline module to process readable streams line by line without loading entire files into memory. Developers create an interface using createInterface() and consume lines through events or asynchronous iteration. This approach handles large text files, logs, and sequential records while maintaining manageable memory consumption during file processing.
+
+### Example
+
+```javascript
+const fs = require('node:fs');
+const readline = require('node:readline');
+async function main() {
+    const input = fs.createReadStream('users.txt');
+    const lines = readline.createInterface({ input, crlfDelay: Infinity });
+    try { for await (const line of lines) console.log(line); }
+    finally { lines.close(); input.destroy(); }
+}
+main().catch(console.error);
+```
+
+**Interview tip:** Use a proper CSV parser for quoted multiline CSV records. Memory depends on line length.
+
+---
+
+<a id="question-108"></a>
+
+## 108. How do you compress and decompress streams using zlib?
+
+### Interview answer (exactly 50 words)
+
+Node.js provides the built-in zlib module for streaming compression and decompression using algorithms such as Gzip, Deflate, and Brotli. Developers connect readable streams to compression or decompression transforms and writable destinations using pipeline(). This approach processes data incrementally, reduces storage or network requirements, and avoids buffering entire files in memory.
+
+### Example
+
+```javascript
+const fs = require('node:fs');
+const zlib = require('node:zlib');
+const { pipeline } = require('node:stream/promises');
+async function main() {
+    await pipeline(fs.createReadStream('data.txt'), zlib.createGzip(), fs.createWriteStream('data.txt.gz'));
+    await pipeline(fs.createReadStream('data.txt.gz'), zlib.createGunzip(), fs.createWriteStream('restored.txt'));
+}
+main().catch(console.error);
+```
+
+**Interview tip:** Asynchronous zlib uses the libuv thread pool. Limit decompressed output for untrusted inputs.
+
+---
+
+<a id="question-109"></a>
+
+## 109. How do you implement streaming file uploads?
+
+### Interview answer (exactly 50 words)
+
+Streaming file uploads process incoming file data incrementally instead of buffering uploads in memory. Node.js uses readable HTTP request streams, writable storage streams, and pipeline() for efficient transfer. Multipart uploads can use Busboy or Multer, while size limits, content validation, error handling, and cleanup ensure reliable and secure upload processing.
+
+### Example
+
+```javascript
+const fs = require('node:fs');
+const fsp = require('node:fs/promises');
+const { randomUUID } = require('node:crypto');
+const { Transform } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
+fs.mkdirSync('uploads', { recursive: true });
+app.post('/upload', async (req, res) => {
+    const file = 'uploads/' + randomUUID();
+    let size = 0;
+    const limit = new Transform({ transform(chunk, enc, cb) {
+        size += chunk.length;
+        if (size > 10 * 1024 * 1024) return cb(new Error('File too large'));
+        cb(null, chunk);
+    } });
+    try {
+        await pipeline(req, limit, fs.createWriteStream(file, { flags: 'wx' }));
+        res.status(201).send('Upload completed');
+    } catch (err) {
+        await fsp.rm(file, { force: true }).catch(console.error);
+        if (!res.destroyed && !res.headersSent) res.sendStatus(size > 10 * 1024 * 1024 ? 413 : 500);
+    }
+});
+```
+
+**Interview tip:** Raw bytes only; register before body parsers that consume the stream. Pipeline may close the connection on failure before 413 can be delivered. Add authentication and content validation.
+
+---
+
+<a id="question-110"></a>
+
+## 110. How do you stream data from a database to HTTP response?
+
+### Interview answer (exactly 50 words)
+
+Database streaming retrieves records incrementally using cursors or query streams and transfers them directly to HTTP responses. Node.js can transform records into formats such as NDJSON or CSV before sending them through pipeline(). This approach reduces memory consumption, supports backpressure, and handles large exports without loading entire query results simultaneously.
+
+### Example
+
+```javascript
+const { Transform } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
+app.get('/users/export', async (req, res, next) => {
+    const cursor = User.find({}).select('_id name email').lean().cursor({ batchSize: 500 });
+    const ndjson = new Transform({ writableObjectMode: true, transform(user, enc, cb) {
+        try { cb(null, JSON.stringify(user) + '\n'); } catch (err) { cb(err); }
+    } });
+    res.setHeader('Content-Type', 'application/x-ndjson');
+    try { await pipeline(cursor, ndjson, res); }
+    catch (err) { if (!res.destroyed && !res.headersSent) return next(err); console.error(err); }
+});
+```
+
+**Interview tip:** Requires existing Mongoose model and Express app. Apply authorization and tenant filters before exporting.
 
 ---
