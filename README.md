@@ -120,6 +120,12 @@ Interview preparation for backend developers with approximately four years of ex
 94. [Difference between next() and res.send().](#question-94)
 95. [How do you serve static files in Express?](#question-95)
 
+96. [How do you implement file upload in Express?](#question-96)
+97. [How do you implement request validation?](#question-97)
+98. [How do you implement logging middleware?](#question-98)
+99. [How do you implement security headers?](#question-99)
+100. [How do you handle 404 and 500 errors in Express?](#question-100)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -5475,5 +5481,122 @@ app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: '1d'
 ```
 
 **Interview tip:** GET /static/logo.png serves public/logo.png if present. Never expose private files or the entire project directory.
+
+---
+
+<a id="question-96"></a>
+
+## 96. How do you implement file upload in Express?
+
+### Interview answer (exactly 50 words)
+
+Express.js handles file uploads using middleware such as Multer, which processes multipart form data. Developers configure storage destinations, file naming, size limits, and filtering rules. Uploaded files become accessible through req.file or req.files. Proper validation, secure storage, and error handling prevent unauthorized uploads, excessive resource consumption, and malicious file processing.
+
+### Example
+
+```javascript
+const multer = require('multer');
+const path = require('node:path');
+const { randomUUID } = require('node:crypto');
+const storage = multer.diskStorage({ destination: path.join(__dirname, 'uploads'), filename: (req, file, cb) => cb(null, randomUUID()) });
+const upload = multer({ storage, limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
+app.post('/upload', upload.single('file'), (req, res) => {
+    if (!req.file) return res.status(400).json({ message: 'File required' });
+    res.status(201).json({ filename: req.file.filename });
+});
+```
+
+**Interview tip:** Install multer. Send multipart/form-data with field file. This is a storage demonstration; production requires authentication, actual content validation, cleanup and Multer error handling.
+
+---
+
+<a id="question-97"></a>
+
+## 97. How do you implement request validation?
+
+### Interview answer (exactly 50 words)
+
+Request validation ensures incoming client data matches expected formats, types, and business constraints before processing. Express.js applications commonly use validation libraries such as Zod, Joi, or express-validator. Validation middleware checks request bodies, query parameters, and route parameters, returning appropriate client errors when invalid input is detected before executing business logic.
+
+### Example
+
+```javascript
+const { z } = require('zod');
+const schema = z.object({ name: z.string().trim().min(2).max(100), email: z.string().email(), age: z.number().int().min(18) }).strict();
+app.use(express.json());
+app.post('/users', (req, res) => {
+    const result = schema.safeParse(req.body);
+    if (!result.success) return res.status(400).json({ errors: result.error.issues });
+    res.json(result.data);
+});
+```
+
+**Interview tip:** Install zod. Use parsed data, not raw input. Database uniqueness requires a database constraint.
+
+---
+
+<a id="question-98"></a>
+
+## 98. How do you implement logging middleware?
+
+### Interview answer (exactly 50 words)
+
+Logging middleware records information about incoming requests and outgoing responses, including HTTP methods, URLs, status codes, and execution duration. Express.js supports custom logging middleware and libraries such as Morgan or Pino. Structured logging improves debugging, monitoring, performance analysis, and incident investigation while avoiding exposure of sensitive information in application logs.
+
+### Example
+
+```javascript
+app.use((req, res, next) => {
+    const start = process.hrtime.bigint();
+    res.on('finish', () => console.log(JSON.stringify({ method: req.method, path: req.path, status: res.statusCode, durationMs: Number(process.hrtime.bigint() - start) / 1e6 })));
+    next();
+});
+```
+
+**Interview tip:** Use Pino or Morgan for production logging. Redact secrets and sensitive URL data. Monitor close events for aborted responses.
+
+---
+
+<a id="question-99"></a>
+
+## 99. How do you implement security headers?
+
+### Interview answer (exactly 50 words)
+
+Express.js implements security headers using Helmet middleware or manually configured HTTP response headers. These headers help mitigate attacks such as cross-site scripting, clickjacking, and MIME sniffing. Common protections include Content Security Policy, Strict Transport Security, and X-Content-Type-Options. Proper configuration strengthens browser security and reduces exposure to common web application vulnerabilities.
+
+### Example
+
+```javascript
+const helmet = require('helmet');
+app.use(helmet());
+```
+
+**Interview tip:** Install helmet. CSP restricts content sources, HSTS enforces HTTPS in supporting browsers, X-Frame-Options limits framing and X-Content-Type-Options prevents MIME sniffing. Configure for deployment needs.
+
+---
+
+<a id="question-100"></a>
+
+## 100. How do you handle 404 and 500 errors in Express?
+
+### Interview answer (exactly 50 words)
+
+Express.js handles 404 errors by registering fallback middleware after all application routes. Internal server errors are handled using centralized error middleware with four parameters. Developers return appropriate status codes and consistent response structures while logging unexpected failures internally. Correct middleware ordering ensures unmatched routes and runtime errors are handled properly.
+
+### Example
+
+```javascript
+app.get('/users', (req, res) => res.json({ message: 'All users' }));
+app.get('/error', () => { throw new Error('Unexpected failure'); });
+app.use((req, res) => res.status(404).json({ message: 'Route not found' }));
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    console.error(err);
+    res.status(500).json({ message: 'Internal server error' });
+});
+```
+
+**Interview tip:** GET /users returns 200, /missing returns 404, /error returns 500. Preserve recognized client error statuses in production. Unmatched routes do not automatically trigger error middleware.
 
 ---
