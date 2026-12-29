@@ -144,6 +144,12 @@ Interview preparation for backend developers with approximately four years of ex
 114. [How do you pause and resume a stream?](#question-114)
 115. [How do you convert a stream to a Promise?](#question-115)
 
+116. [How do you prevent SQL injection in Node.js apps?](#question-116)
+117. [How do you prevent XSS attacks in Node.js?](#question-117)
+118. [How do you secure Express apps using helmet?](#question-118)
+119. [How do you hash passwords in Node.js?](#question-119)
+120. [Difference between JWT and session-based authentication.](#question-120)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -5989,5 +5995,107 @@ main().catch(console.error);
 ```
 
 **Interview tip:** pipeline transfers data; finished observes completion. stream/consumers text and buffer collect entire contents.
+
+---
+
+<a id="question-116"></a>
+
+## 116. How do you prevent SQL injection in Node.js apps?
+
+### Interview answer (exactly 50 words)
+
+SQL injection occurs when untrusted user input changes the intended structure of database queries. Node.js applications prevent SQL injection using parameterized queries, prepared statements, and secure ORM methods. Input validation, restricted database permissions, and avoiding dynamic query concatenation provide additional protection against unauthorized database access, modification, and sensitive data exposure.
+
+### Example
+
+```javascript
+const [users] = await pool.execute('SELECT id, email FROM users WHERE email = ?', [email]);
+```
+
+**Interview tip:** MySQL placeholders separate SQL from data. PostgreSQL uses $1. Allowlist dynamic identifiers and sorting directions.
+
+---
+
+<a id="question-117"></a>
+
+## 117. How do you prevent XSS attacks in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Cross-site scripting occurs when malicious scripts execute within a user's browser through unsafe application content. Node.js applications prevent XSS using context-aware output encoding, HTML sanitization, secure template rendering, and Content Security Policy. Input validation and secure cookie attributes provide protection, reducing risks associated with script execution and unauthorized data access.
+
+### Example
+
+```javascript
+const sanitizeHtml = require('sanitize-html');
+const clean = sanitizeHtml(userInput, { allowedTags: ['p', 'b', 'strong', 'i'], allowedAttributes: {} });
+```
+
+**Interview tip:** Use context-aware output encoding and safe DOM sinks such as textContent. CSP is defense in depth; HttpOnly does not prevent XSS.
+
+---
+
+<a id="question-118"></a>
+
+## 118. How do you secure Express apps using helmet?
+
+### Interview answer (exactly 50 words)
+
+Helmet is Express.js middleware that configures HTTP response headers to improve application security. It provides protections through Content Security Policy, Strict Transport Security, frame restrictions, and MIME sniffing prevention. Developers can customize headers according to application requirements. Helmet reduces browser-related security risks but complements rather than replaces other security mechanisms.
+
+### Example
+
+```javascript
+const helmet = require('helmet');
+app.use(helmet());
+```
+
+**Interview tip:** Install helmet. Configure CSP, HSTS and framing restrictions for deployment needs. Helmet does not replace authentication or validation.
+
+---
+
+<a id="question-119"></a>
+
+## 119. How do you hash passwords in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Password hashing converts plaintext passwords into irreversible representations using algorithms designed for password storage. Node.js applications use Argon2id, bcrypt, or scrypt with unique salts and configurable computational costs. During authentication, submitted passwords are verified against stored hashes. Secure hashing protects credentials even when attackers obtain access to compromised password databases.
+
+### Example
+
+```javascript
+const argon2 = require('argon2');
+async function hashPassword(password) {
+    return argon2.hash(password, { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 });
+}
+async function verifyPassword(password, hash) {
+    return argon2.verify(hash, password);
+}
+```
+
+**Interview tip:** Install argon2. Benchmark cost settings. Avoid MD5 and plain SHA-256. Bcrypt has a 72-byte input limit.
+
+---
+
+<a id="question-120"></a>
+
+## 120. Difference between JWT and session-based authentication.
+
+### Interview answer (exactly 50 words)
+
+JWT authentication uses signed tokens containing claims that servers can verify without maintaining session records. Session-based authentication stores authentication state on the server and identifies clients through session identifiers. JWT simplifies distributed verification, while sessions provide straightforward revocation. Both require secure transmission, expiration management, and appropriate protection against credential theft.
+
+### Example
+
+```javascript
+const jwt = require('jsonwebtoken');
+const secret = process.env.JWT_SECRET;
+if (!secret) throw new Error('JWT_SECRET is required');
+const token = jwt.sign({ sub: '101' }, secret, { algorithm: 'HS256', expiresIn: '15m' });
+console.log(jwt.verify(token, secret, { algorithms: ['HS256'] }).sub);
+```
+
+**Interview tip:** Output: 101. Use a high-entropy secret and validate issuer and audience in production. Sessions support server-side revocation; JWT revocation needs additional design. JWTs can use cookies.
 
 ---
