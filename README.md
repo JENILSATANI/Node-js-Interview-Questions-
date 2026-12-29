@@ -72,6 +72,12 @@ Interview preparation for backend developers with approximately four years of ex
 54. [How do you implement graceful shutdown with async tasks?](#question-54)
 55. [How does Node.js handle long-running CPU-bound operations?](#question-55)
 
+56. [How do you read and write files in Node.js?](#question-56)
+57. [What is the difference between fs.readFile and fs.createReadStream?](#question-57)
+58. [How do you watch a file or directory for changes?](#question-58)
+59. [How do you create directories programmatically?](#question-59)
+60. [How do you handle large files efficiently?](#question-60)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -3866,5 +3872,274 @@ Result: 4500000000
 | Cluster | Distributing HTTP traffic across processes |
 
 **Interview tip:** async/await does not offload CPU-bound JavaScript. Prefer a bounded worker pool for repeated computations.
+
+---
+
+<a id="question-56"></a>
+
+## 56. How do you read and write files in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Node.js provides the built-in fs module for reading and writing files. Developers can use readFile() and writeFile() for asynchronous operations, or readFileSync() and writeFileSync() for synchronous operations. The fs/promises module supports async/await, improving code readability. Streams are preferred when processing large files because they reduce memory consumption through chunked processing.
+
+### Callback examples
+
+```javascript
+const fs = require('node:fs');
+fs.readFile('file.txt', 'utf8', (err, data) => {
+    if (err) return console.error(err);
+    console.log(data);
+});
+```
+
+```javascript
+const fs = require('node:fs');
+fs.writeFile('file.txt', 'Hello Node.js', err => {
+    if (err) return console.error(err);
+    console.log('File written successfully');
+});
+```
+
+### Promise-based approach
+
+```javascript
+const fs = require('node:fs/promises');
+async function manageFile() {
+    await fs.writeFile('file.txt', 'Hello Node.js');
+    console.log(await fs.readFile('file.txt', 'utf8'));
+}
+manageFile().catch(console.error);
+```
+
+**Output:** Hello Node.js
+
+| Method | Purpose |
+|---|---|
+| readFile() | Read file |
+| writeFile() | Create or overwrite |
+| appendFile() | Append content |
+| unlink() | Delete file |
+| createReadStream() | Read incrementally |
+| createWriteStream() | Write incrementally |
+
+**Interview tip:** writeFile() overwrites by default; appendFile() preserves existing content.
+
+---
+
+<a id="question-57"></a>
+
+## 57. What is the difference between fs.readFile and fs.createReadStream?
+
+### Interview answer (exactly 50 words)
+
+The fs.readFile() method reads the entire file into memory before returning its contents. The fs.createReadStream() method processes data incrementally in chunks, reducing memory consumption. Streams support backpressure and are suitable for large files, video streaming, and file transfers, while readFile() is simpler for handling small files and loading configuration data.
+
+### Examples
+
+```javascript
+const fs = require('node:fs');
+fs.readFile('file.txt', 'utf8', (err, data) => {
+    if (err) return console.error(err);
+    console.log(data);
+});
+```
+
+```javascript
+const fs = require('node:fs');
+const stream = fs.createReadStream('file.txt', { encoding: 'utf8' });
+stream.on('data', chunk => console.log(chunk));
+stream.on('end', () => console.log('Reading completed'));
+stream.on('error', console.error);
+```
+
+```text
+readFile:         File → Entire file in memory → Process
+createReadStream: File → Buffered chunks → Process incrementally
+```
+
+| Feature | readFile() | createReadStream() |
+|---|---|---|
+| Reading | Entire file | Chunks |
+| Memory | Higher | Lower with bounded processing |
+| Execution | Asynchronous | Asynchronous |
+| Availability | After reading | During reading |
+| Backpressure | Not exposed | Supported |
+| Use case | Small files | Large files |
+
+**Interview tip:** The default highWaterMark is 64 KiB, not a guaranteed chunk size or strict memory limit. Customize it with highWaterMark: 128 * 1024.
+
+---
+
+<a id="question-58"></a>
+
+## 58. How do you watch a file or directory for changes?
+
+### Interview answer (exactly 50 words)
+
+Node.js provides fs.watch() and fs.watchFile() to monitor filesystem changes. The fs.watch() method uses operating system notifications, making it generally more efficient, while fs.watchFile() uses polling to detect changes in file metadata. These methods are useful for automatic application reloading, configuration monitoring, file synchronization, and triggering actions when filesystem changes occur.
+
+### OS notifications
+
+```javascript
+const fs = require('node:fs');
+const watcher = fs.watch('file.txt', (eventType, filename) => {
+    console.log(eventType, filename);
+});
+watcher.on('error', console.error);
+```
+
+Possible output: change file.txt. Events are change or rename; behavior varies by platform.
+
+### Polling
+
+```javascript
+const fs = require('node:fs');
+fs.watchFile('file.txt', { interval: 1000 }, (curr, prev) => {
+    if (curr.mtimeMs !== prev.mtimeMs) {
+        console.log('File modified');
+    }
+});
+```
+
+### Directory watching
+
+```javascript
+const fs = require('node:fs');
+const watcher = fs.watch('./uploads', (event, filename) => {
+    console.log(event, filename);
+});
+watcher.on('error', console.error);
+```
+
+Examples assume watched paths exist.
+
+| Feature | fs.watch() | fs.watchFile() |
+|---|---|---|
+| Mechanism | OS notifications | Polling |
+| Resource usage | Generally lower | Generally higher |
+| Directory contents | Supported | Not directly supported |
+| Stop | watcher.close() | fs.unwatchFile() |
+
+**Interview tip:** Notifications may be duplicated or omit filenames. Consider Chokidar for consistent cross-platform behavior and close unused watchers.
+
+---
+
+<a id="question-59"></a>
+
+## 59. How do you create directories programmatically?
+
+### Interview answer (exactly 50 words)
+
+Node.js provides mkdir() and mkdirSync() methods through the fs module to create directories asynchronously and synchronously. The recursive option allows creating nested directories automatically, including missing parent directories. Developers can also use the Promise-based filesystem API with async/await for cleaner syntax, efficient error handling, and non-blocking directory creation in applications.
+
+### Asynchronous
+
+```javascript
+const fs = require('node:fs');
+fs.mkdir('uploads', err => {
+    if (err) return console.error(err);
+    console.log('Directory created');
+});
+```
+
+### Synchronous
+
+```javascript
+const fs = require('node:fs');
+fs.mkdirSync('uploads');
+console.log('Directory created');
+```
+
+Run independently, assuming uploads does not exist.
+
+### Nested directories
+
+```javascript
+const fs = require('node:fs/promises');
+async function createDirectory() {
+    await fs.mkdir('uploads/images/profile', { recursive: true });
+    console.log('Directories created successfully');
+}
+createDirectory().catch(console.error);
+```
+
+```text
+Project/
+└── uploads/
+    └── images/
+        └── profile/
+```
+
+| Method | Purpose |
+|---|---|
+| mkdir() | Asynchronous creation |
+| mkdirSync() | Synchronous creation |
+| fs.promises.mkdir() | Promise-based creation |
+| recursive: true | Creates missing parents |
+
+**Interview tip:** recursive: true succeeds if the target already exists as a directory, avoiding unnecessary existence checks. Other errors still need handling.
+
+---
+
+<a id="question-60"></a>
+
+## 60. How do you handle large files efficiently?
+
+### Interview answer (exactly 50 words)
+
+Node.js handles large files efficiently using streams, which process data in smaller chunks instead of loading entire files into memory. Developers can use createReadStream(), createWriteStream(), and pipeline() to transfer or transform data. Streams support backpressure, reduce memory consumption, improve scalability, and prevent excessive resource usage during large file processing operations.
+
+### Avoid buffering entire large files
+
+```javascript
+const fs = require('node:fs');
+fs.readFile('large-file.csv', (err, data) => {
+    if (err) return console.error(err);
+    console.log(data.length);
+});
+```
+
+### Stream data incrementally
+
+```text
+Large file → Buffered chunks → Incremental processing
+```
+
+```javascript
+const fs = require('node:fs');
+const stream = fs.createReadStream('large-file.csv');
+stream.on('data', chunk => console.log('Bytes received:', chunk.length));
+stream.on('end', () => console.log('Reading completed'));
+stream.on('error', console.error);
+```
+
+### Recommended: pipeline()
+
+```javascript
+const fs = require('node:fs');
+const { pipeline } = require('node:stream/promises');
+async function copyFile() {
+    await pipeline(
+        fs.createReadStream('large-file.csv'),
+        fs.createWriteStream('backup.csv')
+    );
+    console.log('File copied successfully');
+}
+copyFile().catch(console.error);
+```
+
+**Output on success:** File copied successfully
+
+| Technique | Purpose |
+|---|---|
+| Readable stream | Incremental reading |
+| Writable stream | Incremental writing |
+| Transform stream | Modify or compress |
+| Backpressure | Control data flow |
+| pipeline() | Error handling and cleanup |
+| highWaterMark | Buffering threshold |
+
+**Interview tip:** For a 10 GB CSV with 2 GB RAM, use a streaming CSV parser, bounded batches and database writes that respect backpressure. A stream chunk is not necessarily a complete CSV record.
 
 ---
