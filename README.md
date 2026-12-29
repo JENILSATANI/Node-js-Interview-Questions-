@@ -114,6 +114,12 @@ Interview preparation for backend developers with approximately four years of ex
 89. [How do you handle errors in Express?](#question-89)
 90. [How do you implement authentication in Express?](#question-90)
 
+91. [How do you implement route parameters?](#question-91)
+92. [How do you implement query parameters in Express?](#question-92)
+93. [How do you use Express Router for modular routes?](#question-93)
+94. [Difference between next() and res.send().](#question-94)
+95. [How do you serve static files in Express?](#question-95)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -5368,5 +5374,106 @@ app.get('/profile', authenticate, (req, res) => res.json({ userId: req.user.sub 
 ```
 
 **Interview tip:** Install jsonwebtoken. Issue matching tokens after verifying credentials, with expiration, issuer, audience and subject. jwt.decode() does not verify signatures. Use a high-entropy secret.
+
+---
+
+<a id="question-91"></a>
+
+## 91. How do you implement route parameters?
+
+### Interview answer (exactly 50 words)
+
+Express.js implements route parameters by defining dynamic URL segments using a colon followed by a parameter name. These values are accessible through req.params inside route handlers. Route parameters identify specific resources and support dynamic endpoints. Developers should validate parameter values before performing database operations to prevent invalid queries and errors.
+
+### Example
+
+```javascript
+app.get('/users/:id', (req, res) => res.json({ userId: req.params.id }));
+```
+
+**Interview tip:** GET /users/101 returns {"userId":"101"}. Parameters are strings; app.param() supports reusable processing.
+
+---
+
+<a id="question-92"></a>
+
+## 92. How do you implement query parameters in Express?
+
+### Interview answer (exactly 50 words)
+
+Express.js provides the req.query object to access query parameters supplied after the question mark in URLs. These parameters commonly support filtering, searching, sorting, and pagination. Developers should validate query values, apply appropriate defaults, and convert data types when necessary because query parameters originate from untrusted client input and may vary.
+
+### Example
+
+```javascript
+app.get('/users', (req, res) => {
+    const { page = '1', limit = '10' } = req.query;
+    if (typeof page !== 'string' || typeof limit !== 'string' || !/^\d+$/.test(page) || !/^\d+$/.test(limit)) return res.sendStatus(400);
+    const p = Number(page), l = Number(limit);
+    if (!Number.isSafeInteger(p) || p < 1 || l < 1 || l > 100) return res.sendStatus(400);
+    res.json({ page: p, limit: l });
+});
+```
+
+**Interview tip:** GET /users?page=2&limit=20 returns numeric page 2 and limit 20. Query values can be arrays or other structures.
+
+---
+
+<a id="question-93"></a>
+
+## 93. How do you use Express Router for modular routes?
+
+### Interview answer (exactly 50 words)
+
+Express Router creates modular, mountable routing instances that organize related endpoints independently from the main application. Developers define routes and middleware within separate router files and mount them using app.use(). This approach improves code organization, maintainability, reusability, and scalability by separating application features into manageable modules with their own routing.
+
+### Example
+
+```javascript
+const router = express.Router();
+router.get('/', (req, res) => res.send('All users'));
+router.get('/:id', (req, res) => res.json({ id: req.params.id }));
+app.use('/api/users', router);
+```
+
+**Interview tip:** Export routers from separate files and mount them in app.js. Use mergeParams: true when parent route parameters are needed.
+
+---
+
+<a id="question-94"></a>
+
+## 94. Difference between next() and res.send().
+
+### Interview answer (exactly 50 words)
+
+The next() function passes control to subsequent middleware or route handlers without completing the HTTP response. The res.send() method sends a response body and ends the request-response cycle. Middleware uses next() for continued processing, while handlers use res.send() to return results. Calling both incorrectly can cause duplicate response errors unexpectedly.
+
+### Example
+
+```javascript
+app.use((req, res, next) => { console.log('Middleware'); next(); });
+app.get('/users', (req, res) => res.send('All users'));
+```
+
+**Interview tip:** Do not call next() after sending a response unless intentionally continuing processing without another response. return res.send() exits the current function.
+
+---
+
+<a id="question-95"></a>
+
+## 95. How do you serve static files in Express?
+
+### Interview answer (exactly 50 words)
+
+Express.js serves static files using the built-in express.static() middleware. Developers specify a directory containing images, stylesheets, JavaScript files, or documents, and Express automatically maps incoming requests to corresponding files. Static middleware supports caching, content types, and conditional requests, making file delivery efficient without requiring individual route handlers for every file.
+
+### Example
+
+```javascript
+const path = require('node:path');
+app.use('/static', express.static(path.join(__dirname, 'public'), { maxAge: '1d', dotfiles: 'deny' }));
+```
+
+**Interview tip:** GET /static/logo.png serves public/logo.png if present. Never expose private files or the entire project directory.
 
 ---
