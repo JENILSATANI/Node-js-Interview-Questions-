@@ -102,6 +102,12 @@ Interview preparation for backend developers with approximately four years of ex
 79. [How do you handle query parameters and URL params?](#question-79)
 80. [How do you implement CORS in Node.js?](#question-80)
 
+81. [How do you handle request timeouts?](#question-81)
+82. [How do you implement rate limiting?](#question-82)
+83. [What are the common status codes and their use?](#question-83)
+84. [How do you handle cookies in Node.js?](#question-84)
+85. [What is the difference between HTTP and WebSocket connections?](#question-85)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -5073,5 +5079,169 @@ app.use(cors({
 }));
 ```
 Native Node.js sets Access-Control-Allow-Origin, Access-Control-Allow-Methods, Access-Control-Allow-Headers and Vary: Origin, and handles OPTIONS preflight. Credentialed requests cannot use wildcard allowed origins. CORS is not authentication or authorization.
+
+---
+
+<a id="question-81"></a>
+
+## 81. How do you handle request timeouts?
+
+### Interview answer (exactly 50 words)
+
+Node.js handles request timeouts by configuring HTTP server timeout properties and using AbortController for cancellable asynchronous operations. Developers can limit request duration, header reception, and socket inactivity. Proper timeout management prevents resource exhaustion, improves application reliability, and ensures slow clients or external services do not indefinitely occupy valuable server resources.
+
+### Server
+```javascript
+server.requestTimeout = 30000;
+server.headersTimeout = 10000;
+server.keepAliveTimeout = 5000;
+server.setTimeout(30000, socket => socket.destroy());
+```
+### External request
+```javascript
+async function fetchData() {
+    const response = await fetch('https://api.example.com/users', {
+        signal: AbortSignal.timeout(5000)
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    return response.json();
+}
+fetchData().catch(console.error);
+```
+URL is illustrative. requestTimeout limits request reception, not business logic execution. Configure separate database and upstream timeouts.
+
+---
+
+<a id="question-82"></a>
+
+## 82. How do you implement rate limiting?
+
+### Interview answer (exactly 50 words)
+
+Rate limiting restricts the number of requests a client can make within a specified time window. Node.js applications implement rate limiting using middleware, in-memory counters, or distributed storage like Redis. Common algorithms include fixed window, sliding window, and token bucket. Exceeding limits returns HTTP status code 429 Too Many Requests.
+
+### Express
+Install express-rate-limit.
+```javascript
+const express = require('express');
+const { rateLimit } = require('express-rate-limit');
+const app = express();
+app.use('/api', rateLimit({
+    windowMs: 60000,
+    limit: 100,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    message: { error: 'Too many requests' }
+}));
+app.get('/api/users', (req, res) => res.json({ message: 'Success' }));
+app.listen(3000);
+```
+Exceeding the limit returns 429. Fixed window counts within intervals; sliding window uses moving intervals; token bucket replenishes tokens; leaky bucket controls processing rate. Use Redis atomic operations for distributed limits and configure trusted proxies correctly.
+
+---
+
+<a id="question-83"></a>
+
+## 83. What are the common status codes and their use?
+
+### Interview answer (exactly 50 words)
+
+HTTP status codes communicate the outcome of client requests. They are grouped into informational, successful, redirection, client error, and server error categories. Common codes include 200 for success, 201 for creation, 400 for invalid requests, 401 for authentication failures, 404 for missing resources, and 500 for unexpected internal server errors.
+
+| Code | Meaning |
+|---|---|
+| 200 | OK |
+| 201 | Created |
+| 202 | Accepted |
+| 204 | No Content |
+| 301 | Permanent redirect |
+| 304 | Not Modified |
+| 400 | Bad Request |
+| 401 | Authentication required |
+| 403 | Forbidden |
+| 404 | Not Found |
+| 405 | Method Not Allowed |
+| 408 | Request Timeout |
+| 409 | Conflict |
+| 413 | Content Too Large |
+| 415 | Unsupported Media Type |
+| 422 | Unprocessable Content |
+| 429 | Too Many Requests |
+| 500 | Internal Server Error |
+| 502 | Bad Gateway |
+| 503 | Service Unavailable |
+| 504 | Gateway Timeout |
+
+```javascript
+app.get('/admin', (req, res) => {
+    if (!req.user) return res.status(401).json({ message: 'Authentication required' });
+    if (req.user.role !== 'ADMIN') return res.status(403).json({ message: 'Access denied' });
+    res.status(200).json({ message: 'Welcome Admin' });
+});
+```
+Assumes authentication middleware. 401 indicates missing or invalid credentials; 403 indicates refused access.
+
+---
+
+<a id="question-84"></a>
+
+## 84. How do you handle cookies in Node.js?
+
+### Interview answer (exactly 50 words)
+
+Cookies are small pieces of data stored by browsers and transmitted with applicable HTTP requests. Node.js manages cookies through Cookie and Set-Cookie headers. Express.js simplifies cookie handling using cookie-parser middleware and res.cookie(). Security attributes such as HttpOnly, Secure, and SameSite help protect authentication cookies against unauthorized access and cross-site attacks.
+
+### Express
+Install cookie-parser.
+```javascript
+const cookieParser = require('cookie-parser');
+app.use(cookieParser());
+const options = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' };
+app.get('/set-cookie', (req, res) => {
+    res.cookie('theme', 'dark', { ...options, maxAge: 3600000 });
+    res.json({ message: 'Cookie set' });
+});
+app.get('/get-cookie', (req, res) => res.json({ theme: req.cookies.theme }));
+app.post('/clear-cookie', (req, res) => {
+    res.clearCookie('theme', options);
+    res.json({ message: 'Cookie removed' });
+});
+```
+Native Node.js uses Set-Cookie response headers and req.headers.cookie. HttpOnly prevents script access, Secure restricts transmission, SameSite controls cross-site sending. Use HTTPS and appropriate CSRF protection.
+
+---
+
+<a id="question-85"></a>
+
+## 85. What is the difference between HTTP and WebSocket connections?
+
+### Interview answer (exactly 50 words)
+
+HTTP follows a request-response communication model where clients initiate requests and servers return responses. WebSocket establishes a persistent, full-duplex connection, enabling both clients and servers to exchange messages. HTTP suits REST APIs and resource retrieval, while WebSocket is ideal for real-time applications such as chat, notifications, gaming, and live dashboards.
+
+### WebSocket server
+Install ws.
+```javascript
+const { WebSocketServer, WebSocket } = require('ws');
+const wss = new WebSocketServer({ port: 8080, maxPayload: 1024 * 1024 });
+wss.on('connection', socket => {
+    socket.on('error', console.error);
+    socket.send('Connected successfully');
+    socket.on('message', message => {
+        for (const client of wss.clients) {
+            if (client.readyState === WebSocket.OPEN) client.send(message.toString());
+        }
+    });
+});
+```
+### Browser
+```javascript
+const socket = new WebSocket('ws://localhost:8080');
+socket.onopen = () => socket.send('Hello everyone');
+socket.onmessage = event => console.log(event.data);
+```
+Output: Connected successfully, Hello everyone.
+
+HTTP keep-alive reuses connections but preserves request-response semantics. WebSocket permits independent messages in both directions. Production requires authentication, origin validation, heartbeat, backpressure and wss.
 
 ---
