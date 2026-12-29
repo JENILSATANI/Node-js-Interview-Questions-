@@ -108,6 +108,12 @@ Interview preparation for backend developers with approximately four years of ex
 84. [How do you handle cookies in Node.js?](#question-84)
 85. [What is the difference between HTTP and WebSocket connections?](#question-85)
 
+86. [How does Express.js integrate with Node.js?](#question-86)
+87. [How do you create middleware in Express?](#question-87)
+88. [Difference between application-level and router-level middleware.](#question-88)
+89. [How do you handle errors in Express?](#question-89)
+90. [How do you implement authentication in Express?](#question-90)
+
 <a id="question-1"></a>
 
 ## 1. What is Node.js?
@@ -5243,5 +5249,124 @@ socket.onmessage = event => console.log(event.data);
 Output: Connected successfully, Hello everyone.
 
 HTTP keep-alive reuses connections but preserves request-response semantics. WebSocket permits independent messages in both directions. Production requires authentication, origin validation, heartbeat, backpressure and wss.
+
+---
+
+<a id="question-86"></a>
+
+## 86. How does Express.js integrate with Node.js?
+
+### Interview answer (exactly 50 words)
+
+Express.js is a lightweight web framework built on top of Node.js HTTP functionality. It simplifies server development by providing routing, middleware, request parsing, and response handling capabilities. Express uses Node.js asynchronous architecture and event loop, allowing developers to build scalable REST APIs and web applications with less boilerplate code efficiently.
+
+### Example
+
+```javascript
+const express = require('express');
+const app = express();
+app.use(express.json());
+app.get('/users', (req, res) => res.json({ message: 'Get all users' }));
+app.listen(3000);
+```
+
+**Interview tip:** Express uses Node.js HTTP functionality; it does not replace the runtime.
+
+---
+
+<a id="question-87"></a>
+
+## 87. How do you create middleware in Express?
+
+### Interview answer (exactly 50 words)
+
+Middleware in Express.js is a function that receives request, response, and next arguments. It executes during the request-response lifecycle and performs operations such as authentication, logging, validation, or request modification. Middleware can terminate the response or invoke next() to pass control to the subsequent middleware or route handler for processing.
+
+### Example
+
+```javascript
+app.use((req, res, next) => {
+    console.log(req.method, req.path);
+    next();
+});
+```
+
+**Interview tip:** GET /users logs GET /users. Middleware must forward control or complete the response.
+
+---
+
+<a id="question-88"></a>
+
+## 88. Difference between application-level and router-level middleware.
+
+### Interview answer (exactly 50 words)
+
+Application-level middleware is registered on an Express application using app.use() or application routing methods. Router-level middleware is registered on an Express Router instance and applies within its routing scope. Both follow the same middleware execution mechanism, but router-level middleware improves modularity by isolating functionality for specific groups of related routes.
+
+### Example
+
+```javascript
+app.use((req, res, next) => { console.log('Application'); next(); });
+const router = express.Router();
+router.use((req, res, next) => { console.log('Router'); next(); });
+router.get('/', (req, res) => res.send('All users'));
+app.use('/users', router);
+```
+
+**Interview tip:** Application middleware can also be mounted on specific paths. Router middleware is scoped to the router.
+
+---
+
+<a id="question-89"></a>
+
+## 89. How do you handle errors in Express?
+
+### Interview answer (exactly 50 words)
+
+Express.js handles errors using centralized error-handling middleware that accepts four arguments: err, req, res, and next. Synchronous errors are automatically caught, while asynchronous errors require proper propagation depending on the Express version. Centralized handling improves consistency, simplifies debugging, prevents duplicate responses, and returns appropriate HTTP status codes to clients securely.
+
+### Example
+
+```javascript
+app.get('/users', async (req, res) => { throw new Error('Database failure'); });
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    console.error(err);
+    res.status(500).json({ message: 'Internal server error' });
+});
+```
+
+**Interview tip:** Express 5 automatically forwards rejected route promises; Express 4 requires next(err) or a wrapper. Detached callbacks require explicit handling in both.
+
+---
+
+<a id="question-90"></a>
+
+## 90. How do you implement authentication in Express?
+
+### Interview answer (exactly 50 words)
+
+Authentication in Express.js verifies user identity using credentials, sessions, or tokens. After successful login, applications can generate JWT access tokens and validate them through authentication middleware. Protected routes verify token authenticity, expiration, and relevant claims before granting access. Secure password hashing and proper token management strengthen overall application authentication security.
+
+### Example
+
+```javascript
+const jwt = require('jsonwebtoken');
+const secret = process.env.JWT_SECRET;
+if (!secret) throw new Error('JWT_SECRET is required');
+function authenticate(req, res, next) {
+    const match = req.headers.authorization?.match(/^Bearer (\S+)$/i);
+    if (!match) return res.status(401).json({ message: 'Token required' });
+    try {
+        const payload = jwt.verify(match[1], secret, { algorithms: ['HS256'], issuer: 'my-api', audience: 'my-app' });
+        if (typeof payload.sub !== 'string') throw new Error('Invalid subject');
+        req.user = payload;
+    } catch { return res.status(401).json({ message: 'Invalid token' }); }
+    next();
+}
+app.get('/profile', authenticate, (req, res) => res.json({ userId: req.user.sub }));
+```
+
+**Interview tip:** Install jsonwebtoken. Issue matching tokens after verifying credentials, with expiration, issuer, audience and subject. jwt.decode() does not verify signatures. Use a high-entropy secret.
 
 ---
